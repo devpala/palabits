@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modelo de bytes</title>
+<style>
+  :root { color-scheme: light dark; --borde: #8884; --suave: #888; }
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  h1 { font-size: 1.4rem; margin-bottom: .2rem; }
+  .nota { color: var(--suave); font-size: .9rem; margin-top: 0; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 5rem; font: inherit; padding: .6rem; border: 1px solid var(--borde); border-radius: 8px; }
+  .fila { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin: .8rem 0; }
+  button { font: inherit; padding: .5rem 1.1rem; border-radius: 8px; border: 1px solid var(--borde); cursor: pointer; }
+  #salida { white-space: pre-wrap; border: 1px solid var(--borde); border-radius: 8px; padding: .8rem; min-height: 6rem; font-family: Georgia, serif; }
+  #salida .modelo { background: #7af3; }
+  #estado { color: var(--suave); font-size: .9rem; }
+</style>
+</head>
+<body>
+<h1>Modelo de bytes</h1>
+<p class="nota">Un modelo de lenguaje chiquito (menos de un millón de números) que lee letra por letra.
+No es ChatGPT: no contesta preguntas, sino que <b>sigue escribiendo</b> el texto que empezás, al estilo de lo que leyó.
+Anda entero en este navegador, sin internet.</p>
+
+<textarea id="inicio">Dijo don Quijote a Sancho: </textarea>
+<div class="fila">
+  <button id="escribir">Escribir</button>
+  <button id="parar" disabled>Parar</button>
+  <label>Letras: <input id="largo" type="number" value="400" min="20" max="5000" step="20" style="width:5rem"></label>
+  <label title="Más bajo = más prolijo y repetitivo. Más alto = más creativo y más disparatado.">
+    Creatividad: <input id="temp" type="range" min="0.2" max="1.5" step="0.05" value="0.8"> <span id="tempv">0.8</span></label>
+</div>
+<div id="salida"></div>
+<p id="estado"></p>
+
+<script>
+const DATOS = /*DATOS*/null;
+
+// ---------- pesos ----------
+function tensor(nombre) {
+  const [forma, b64] = DATOS.pesos[nombre];
+  const crudo = atob(b64), bytes = new Uint8Array(crudo.length);
+  for (let i = 0; i < crudo.length; i++) bytes[i] = crudo.charCodeAt(i);
+  return { forma, d: new Float32Array(bytes.buffer) };
+}
+const D = DATOS.dim, H = DATOS.cabezas, HD = D / H, CTX = DATOS.ctx, V = 256;
+const W = { emb: tensor("emb.weight"), pos: tensor("pos.weight"), lnw: tensor("ln.weight"), lnb: tensor("ln.bias"), capas: [] };
+for (let i = 0; i < DATOS.capas; i++) {
+  const p = `bloques.${i}.`;
+  W.capas.push({
+    ln1w: tensor(p + "ln1.weight"), ln1b: tensor(p + "ln1.bias"),
+    qkv: tensor(p + "qkv.weight"), proy: tensor(p + "proy.weight"),
+    ln2w: tensor(p + "mlp.ln.weight"), ln2b: tensor(p + "mlp.ln.bias"),
+    a: tensor(p + "mlp.a.weight"), b: tensor(p + "mlp.b.weight"),
+  });
+}
+
+// ---------- cuentas ----------
+function layerNorm(x, w, b) {
+  let m = 0; for (let i = 0; i < x.length; i++) m += x[i]; m /= x.length;
+  let v = 0; for (let i = 0; i < x.length; i++) v += (x[i] - m) ** 2; v /= x.length;
+  const s = 1 / Math.sqrt(v + 1e-5), y = new Float32Array(x.length);
+  for (let i = 0; i < x.length; i++) y[i] = (x[i] - m) * s * w.d[i] + b.d[i];
+  return y;
+}
+function matVec(m, x) { // m: (salida, entrada)
+  const [o, n] = m.forma, y = new Float32Array(o);
+  for (let r = 0; r < o; r++) { let s = 0; const off = r * n; for (let c = 0; c < n; c++) s += m.d[off + c] * x[c]; y[r] = s; }
+  return y;
+}
+function erf(x) { // Abramowitz-Stegun
+  const t = 1 / (1 + 0.3275911 * Math.abs(x));
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return x >= 0 ? y : -y;
+}
+const gelu = x => 0.5 * x * (1 + erf(x / Math.SQRT2));
+
+// memoria de la atención (claves y valores ya calculados), por capa
+let K, Vv, n;
+function reiniciar() { K = W.capas.map(() => []); Vv = W.capas.map(() => []); n = 0; }
+
+function paso(byte) { // procesa un byte y devuelve los puntajes del próximo
+  const x = new Float32Array(D);
+  for (let i = 0; i < D; i++) x[i] = W.emb.d[byte * D + i] + W.pos.d[n * D + i];
+  W.capas.forEach((c, li) => {
+    const qkv = matVec(c.qkv, layerNorm(x, c.ln1w, c.ln1b));
+    const q = qkv.subarray(0, D);
+    K[li].push(qkv.slice(D, 2 * D)); Vv[li].push(qkv.slice(2 * D, 3 * D));
+    const at = new Float32Array(D), esc = 1 / Math.sqrt(HD), T = K[li].length;
+    for (let h = 0; h < H; h++) {
+      const o = h * HD, pes = new Float32Array(T);
+      let mx = -Infinity;
+      for (let t = 0; t < T; t++) { let s = 0; const k = K[li][t]; for (let j = 0; j < HD; j++) s += q[o + j] * k[o + j]; pes[t] = s * esc; if (pes[t] > mx) mx = pes[t]; }
+      let tot = 0; for (let t = 0; t < T; t++) { pes[t] = Math.exp(pes[t] - mx); tot += pes[t]; }
+      for (let t = 0; t < T; t++) { const v = Vv[li][t], p = pes[t] / tot; for (let j = 0; j < HD; j++) at[o + j] += p * v[o + j]; }
+    }
+    const pr = matVec(c.proy, at);
+    for (let i = 0; i < D; i++) x[i] += pr[i];
+    const a = matVec(c.a, layerNorm(x, c.ln2w, c.ln2b));
+    for (let i = 0; i < a.length; i++) a[i] = gelu(a[i]);
+    const bb = matVec(c.b, a);
+    for (let i = 0; i < D; i++) x[i] += bb[i];
+  });
+  n++;
+  const y = layerNorm(x, W.lnw, W.lnb), logits = new Float32Array(V);
+  for (let v = 0; v < V; v++) { let s = 0; for (let i = 0; i < D; i++) s += W.emb.d[v * D + i] * y[i]; logits[v] = s; }
+  return logits;
+}
+
+let historia = []; // todos los bytes (para rearmar la ventana cuando se llena)
+function alimentar(byte) {
+  if (n >= CTX) { // la ventana se llenó: se queda con la segunda mitad y la recalcula
+    const resto = historia.slice(-CTX / 2);
+    reiniciar(); for (const b of resto) paso(b);
+  }
+  historia.push(byte);
+  return paso(byte);
+}
+function elegir(logits, temp) {
+  let mx = -Infinity; for (const l of logits) if (l > mx) mx = l;
+  const p = logits.map(l => Math.exp((l - mx) / temp)); let tot = p.reduce((a, b) => a + b, 0);
+  let r = Math.random() * tot;
+  for (let i = 0; i < p.length; i++) { r -= p[i]; if (r <= 0) return i; }
+  return p.length - 1;
+}
+
+// ---------- pantalla ----------
+const $ = id => document.getElementById(id);
+$("temp").oninput = () => $("tempv").textContent = $("temp").value;
+let parar = false;
+$("parar").onclick = () => parar = true;
+$("escribir").onclick = async () => {
+  parar = false; $("escribir").disabled = true; $("parar").disabled = false;
+  const inicio = $("inicio").value, largo = +$("largo").value;
+  const salida = $("salida"); salida.textContent = inicio;
+  const nuevo = document.createElement("span"); nuevo.className = "modelo"; salida.appendChild(nuevo);
+  reiniciar(); historia = [];
+  const t0 = performance.now();
+  const bytesInicio = new TextEncoder().encode(inicio.length ? inicio : "\n");
+  let logits; for (const b of bytesInicio) logits = alimentar(b);
+  const dec = new TextDecoder("utf-8"); let texto = "", pasadas = 0;
+  while (texto.length < largo && !parar) {
+    const b = elegir(logits, +$("temp").value);
+    texto += dec.decode(new Uint8Array([b]), { stream: true });
+    logits = alimentar(b); pasadas++;
+    if (pasadas % 8 === 0) { nuevo.textContent = texto; $("estado").textContent = `${pasadas} pasadas del modelo…`; await new Promise(r => setTimeout(r)); }
+  }
+  nuevo.textContent = texto;
+  const seg = (performance.now() - t0) / 1000;
+  $("estado").textContent = `${texto.length} letras en ${pasadas} pasadas del modelo, ${seg.toFixed(1)} s (${(pasadas / seg).toFixed(0)} pasadas por segundo).`;
+  $("escribir").disabled = false; $("parar").disabled = true;
+};
+$("estado").textContent = `Modelo cargado: ${DATOS.capas} capas, ventana de ${CTX} letras, entrenado con: ${DATOS.corpus}.`;
+</script>
+</body>
+</html>

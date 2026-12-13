@@ -1,0 +1,657 @@
+{
+  "dispositivo": "Tesla T4",
+  "torch": "2.14.1+cu130",
+  "chars_por_palabra": 5.56,
+  "variantes": [
+    {
+      "variante": "palabra",
+      "vocabulario": 8256,
+      "parametros_total": 1878272,
+      "parametros_sin_tabla": 821504,
+      "pasos": 5000,
+      "lote": 64,
+      "ventana": 256,
+      "segundos_entreno": 522.7,
+      "dispositivo": "Tesla T4",
+      "pedacitos_por_caracter": 0.3791,
+      "caracteres_en_ventana": 675.2,
+      "palabras_en_ventana": 121.5,
+      "caracteres_de_texto_vistos_entrenando": 216079342,
+      "bits_por_caracter_prueba": 3.4493,
+      "pedacitos_evaluados": 18955,
+      "generacion": {
+        "Tesla T4": {
+          "pasadas": 155,
+          "segundos": 0.66
+        },
+        "CPU": {
+          "pasadas": 167,
+          "segundos": 1.43
+        }
+      },
+      "muestra": "Dijo don Quijote a Sancho: dejúbanle y\ndescabarle el corazón de Sancho, que tan corto que las hubiera visto;\npero, oyendo cosas referidas, he dado algún tan confuso, y si\nfuera hecho las que estaban, después de sentencias de su huésped, notó\nlas cosas que en voz gustoso pelea del encantado. avisalle desto todo lo\nle dijo, porque las tuviese en muchos pecados de sus cicetos, que el bien hiciese\nque no se le bañó los dientes, quien se los ojos se viesen. Llegarono\nentre los ojos en la venta, de dos dedos más de rodillas de ",
+      "curva": [
+        {
+          "paso": 250,
+          "bits_por_caracter_entreno": 2.8401,
+          "segundos": 22.1
+        },
+        {
+          "paso": 500,
+          "bits_por_caracter_entreno": 1.9905,
+          "segundos": 44.2
+        },
+        {
+          "paso": 750,
+          "bits_por_caracter_entreno": 1.7811,
+          "segundos": 67.5
+        },
+        {
+          "paso": 1000,
+          "bits_por_caracter_entreno": 1.6156,
+          "segundos": 92.4
+        },
+        {
+          "paso": 1250,
+          "bits_por_caracter_entreno": 1.4723,
+          "segundos": 117.9
+        },
+        {
+          "paso": 1500,
+          "bits_por_caracter_entreno": 1.3411,
+          "segundos": 145.9
+        },
+        {
+          "paso": 1750,
+          "bits_por_caracter_entreno": 1.2241,
+          "segundos": 173.0
+        },
+        {
+          "paso": 2000,
+          "bits_por_caracter_entreno": 1.1215,
+          "segundos": 199.0
+        },
+        {
+          "paso": 2250,
+          "bits_por_caracter_entreno": 1.0292,
+          "segundos": 225.9
+        },
+        {
+          "paso": 2500,
+          "bits_por_caracter_entreno": 0.9417,
+          "segundos": 253.1
+        },
+        {
+          "paso": 2750,
+          "bits_por_caracter_entreno": 0.8665,
+          "segundos": 279.9
+        },
+        {
+          "paso": 3000,
+          "bits_por_caracter_entreno": 0.7997,
+          "segundos": 306.7
+        },
+        {
+          "paso": 3250,
+          "bits_por_caracter_entreno": 0.7389,
+          "segundos": 333.6
+        },
+        {
+          "paso": 3500,
+          "bits_por_caracter_entreno": 0.6851,
+          "segundos": 360.6
+        },
+        {
+          "paso": 3750,
+          "bits_por_caracter_entreno": 0.6364,
+          "segundos": 387.5
+        },
+        {
+          "paso": 4000,
+          "bits_por_caracter_entreno": 0.5937,
+          "segundos": 414.5
+        },
+        {
+          "paso": 4250,
+          "bits_por_caracter_entreno": 0.5612,
+          "segundos": 441.6
+        },
+        {
+          "paso": 4500,
+          "bits_por_caracter_entreno": 0.5318,
+          "segundos": 468.6
+        },
+        {
+          "paso": 4750,
+          "bits_por_caracter_entreno": 0.5112,
+          "segundos": 495.7
+        },
+        {
+          "paso": 5000,
+          "bits_por_caracter_entreno": 0.4951,
+          "segundos": 522.7
+        }
+      ]
+    },
+    {
+      "variante": "token",
+      "vocabulario": 2000,
+      "parametros_total": 1077504,
+      "parametros_sin_tabla": 821504,
+      "pasos": 5000,
+      "lote": 64,
+      "ventana": 256,
+      "segundos_entreno": 339.1,
+      "dispositivo": "Tesla T4",
+      "pedacitos_por_caracter": 0.3251,
+      "caracteres_en_ventana": 787.4,
+      "palabras_en_ventana": 141.6,
+      "caracteres_de_texto_vistos_entrenando": 251953005,
+      "bits_por_caracter_prueba": 2.4435,
+      "pedacitos_evaluados": 16256,
+      "generacion": {
+        "Tesla T4": {
+          "pasadas": 153,
+          "segundos": 0.41
+        },
+        "CPU": {
+          "pasadas": 164,
+          "segundos": 0.97
+        }
+      },
+      "muestra": "Dijo don Quijote a Sancho: Uchena en la tierra.\n\n— Pues, ¿quién le ha dicho eso, Teresa ese cocinero —respondió don Quijote—; que\nyo haces mal en algo, que yo hombre más os he dicho.\n\nYo, en diciendo esto, se fue breviendo con él tan bien satisfación de mi\nagería; pero, pareciéndole que todo lo que tocaba —le el retor de los estudiantes\nquenombres no se prestaban los límites de la batalla que en su profesión\nque se había de andar algún molimiento de la valentía. En esto vi fue don\nQuijote, y que, con gran furia y silencio",
+      "curva": [
+        {
+          "paso": 250,
+          "bits_por_caracter_entreno": 2.5747,
+          "segundos": 16.5
+        },
+        {
+          "paso": 500,
+          "bits_por_caracter_entreno": 1.9408,
+          "segundos": 34.2
+        },
+        {
+          "paso": 750,
+          "bits_por_caracter_entreno": 1.7299,
+          "segundos": 51.3
+        },
+        {
+          "paso": 1000,
+          "bits_por_caracter_entreno": 1.5935,
+          "segundos": 68.0
+        },
+        {
+          "paso": 1250,
+          "bits_por_caracter_entreno": 1.4942,
+          "segundos": 84.5
+        },
+        {
+          "paso": 1500,
+          "bits_por_caracter_entreno": 1.415,
+          "segundos": 101.3
+        },
+        {
+          "paso": 1750,
+          "bits_por_caracter_entreno": 1.3475,
+          "segundos": 118.3
+        },
+        {
+          "paso": 2000,
+          "bits_por_caracter_entreno": 1.2913,
+          "segundos": 135.3
+        },
+        {
+          "paso": 2250,
+          "bits_por_caracter_entreno": 1.2394,
+          "segundos": 152.6
+        },
+        {
+          "paso": 2500,
+          "bits_por_caracter_entreno": 1.1905,
+          "segundos": 169.6
+        },
+        {
+          "paso": 2750,
+          "bits_por_caracter_entreno": 1.1429,
+          "segundos": 186.3
+        },
+        {
+          "paso": 3000,
+          "bits_por_caracter_entreno": 1.103,
+          "segundos": 203.0
+        },
+        {
+          "paso": 3250,
+          "bits_por_caracter_entreno": 1.0667,
+          "segundos": 219.9
+        },
+        {
+          "paso": 3500,
+          "bits_por_caracter_entreno": 1.0313,
+          "segundos": 237.1
+        },
+        {
+          "paso": 3750,
+          "bits_por_caracter_entreno": 0.9986,
+          "segundos": 254.2
+        },
+        {
+          "paso": 4000,
+          "bits_por_caracter_entreno": 0.9741,
+          "segundos": 271.3
+        },
+        {
+          "paso": 4250,
+          "bits_por_caracter_entreno": 0.9482,
+          "segundos": 288.1
+        },
+        {
+          "paso": 4500,
+          "bits_por_caracter_entreno": 0.9292,
+          "segundos": 304.9
+        },
+        {
+          "paso": 4750,
+          "bits_por_caracter_entreno": 0.9155,
+          "segundos": 321.8
+        },
+        {
+          "paso": 5000,
+          "bits_por_caracter_entreno": 0.9048,
+          "segundos": 339.1
+        }
+      ]
+    },
+    {
+      "variante": "byte",
+      "vocabulario": 256,
+      "parametros_total": 854272,
+      "parametros_sin_tabla": 821504,
+      "pasos": 5000,
+      "lote": 64,
+      "ventana": 256,
+      "segundos_entreno": 284.2,
+      "dispositivo": "Tesla T4",
+      "pedacitos_por_caracter": 1.0281,
+      "caracteres_en_ventana": 249.0,
+      "palabras_en_ventana": 44.8,
+      "caracteres_de_texto_vistos_entrenando": 79677865,
+      "bits_por_caracter_prueba": 1.7522,
+      "pedacitos_evaluados": 51406,
+      "generacion": {
+        "Tesla T4": {
+          "pasadas": 506,
+          "segundos": 1.35
+        },
+        "CPU": {
+          "pasadas": 507,
+          "segundos": 4.98
+        }
+      },
+      "muestra": "Dijo don Quijote a Sancho: con otros sucesos tales\nconsentía a su vida y por los aires y de palacios criados, en la gran\nblanda y desenvoltura de la jaula hizo en su amo, y aun había sido sin\nvenir que le pesaban de todo el todo, el voz persona, y que sabía una razón de\ndiciplinancia de su balde; y aquél traía un lado de su galodo con ella la\nmuchacha, y, finalmente, don Quijote le hiciese roto a su esposo, como\nlo sea fe con a cosas que los daban con espacios tan enteramentes. El\ncaminar no lo posible llamar por el lugar",
+      "curva": [
+        {
+          "paso": 250,
+          "bits_por_caracter_entreno": 4.0656,
+          "segundos": 14.3
+        },
+        {
+          "paso": 500,
+          "bits_por_caracter_entreno": 2.7999,
+          "segundos": 28.6
+        },
+        {
+          "paso": 750,
+          "bits_por_caracter_entreno": 2.2602,
+          "segundos": 42.7
+        },
+        {
+          "paso": 1000,
+          "bits_por_caracter_entreno": 2.0157,
+          "segundos": 56.7
+        },
+        {
+          "paso": 1250,
+          "bits_por_caracter_entreno": 1.893,
+          "segundos": 70.9
+        },
+        {
+          "paso": 1500,
+          "bits_por_caracter_entreno": 1.8106,
+          "segundos": 85.0
+        },
+        {
+          "paso": 1750,
+          "bits_por_caracter_entreno": 1.7515,
+          "segundos": 99.4
+        },
+        {
+          "paso": 2000,
+          "bits_por_caracter_entreno": 1.7042,
+          "segundos": 113.9
+        },
+        {
+          "paso": 2250,
+          "bits_por_caracter_entreno": 1.6635,
+          "segundos": 128.1
+        },
+        {
+          "paso": 2500,
+          "bits_por_caracter_entreno": 1.6272,
+          "segundos": 142.3
+        },
+        {
+          "paso": 2750,
+          "bits_por_caracter_entreno": 1.5926,
+          "segundos": 156.5
+        },
+        {
+          "paso": 3000,
+          "bits_por_caracter_entreno": 1.5666,
+          "segundos": 170.5
+        },
+        {
+          "paso": 3250,
+          "bits_por_caracter_entreno": 1.5382,
+          "segundos": 184.6
+        },
+        {
+          "paso": 3500,
+          "bits_por_caracter_entreno": 1.5158,
+          "segundos": 198.8
+        },
+        {
+          "paso": 3750,
+          "bits_por_caracter_entreno": 1.4915,
+          "segundos": 213.1
+        },
+        {
+          "paso": 4000,
+          "bits_por_caracter_entreno": 1.4702,
+          "segundos": 227.4
+        },
+        {
+          "paso": 4250,
+          "bits_por_caracter_entreno": 1.4521,
+          "segundos": 241.7
+        },
+        {
+          "paso": 4500,
+          "bits_por_caracter_entreno": 1.4387,
+          "segundos": 256.0
+        },
+        {
+          "paso": 4750,
+          "bits_por_caracter_entreno": 1.4244,
+          "segundos": 270.1
+        },
+        {
+          "paso": 5000,
+          "bits_por_caracter_entreno": 1.4187,
+          "segundos": 284.2
+        }
+      ]
+    },
+    {
+      "variante": "bit",
+      "vocabulario": 2,
+      "parametros_total": 821760,
+      "parametros_sin_tabla": 821504,
+      "pasos": 5000,
+      "lote": 64,
+      "ventana": 256,
+      "segundos_entreno": 275.9,
+      "dispositivo": "Tesla T4",
+      "pedacitos_por_caracter": 8.2251,
+      "caracteres_en_ventana": 31.1,
+      "palabras_en_ventana": 5.6,
+      "caracteres_de_texto_vistos_entrenando": 9959733,
+      "bits_por_caracter_prueba": 2.2658,
+      "pedacitos_evaluados": 411255,
+      "generacion": {
+        "Tesla T4": {
+          "pasadas": 4024,
+          "segundos": 9.55
+        },
+        "CPU": {
+          "pasadas": 4016,
+          "segundos": 46.26
+        }
+      },
+      "muestra": "Dijo don Quijote a Sancho: de la ha dilamados no el rodimerosar a todo\nverdador o aquel diacha del ropaldas acaban livamas propio, y sin estos dellos actertes muy hombre, apase tan para volunta con el pestor amor dalla. Para menos a sentos la porque en la para por perte que por dice de\ntambiía para que la grande lanudeas que ha del\nreyes delancia de digneza no las deseos ver los sabel al tan despinio, con un había invejo de lo tierra que no que a la de ser reciendo, me ofrecía me hizo soy senierado se la dar caballero, ci",
+      "curva": [
+        {
+          "paso": 250,
+          "bits_por_caracter_entreno": 7.2742,
+          "segundos": 13.2
+        },
+        {
+          "paso": 500,
+          "bits_por_caracter_entreno": 5.3751,
+          "segundos": 27.5
+        },
+        {
+          "paso": 750,
+          "bits_por_caracter_entreno": 4.2994,
+          "segundos": 42.4
+        },
+        {
+          "paso": 1000,
+          "bits_por_caracter_entreno": 3.757,
+          "segundos": 56.5
+        },
+        {
+          "paso": 1250,
+          "bits_por_caracter_entreno": 3.4494,
+          "segundos": 70.1
+        },
+        {
+          "paso": 1500,
+          "bits_por_caracter_entreno": 3.266,
+          "segundos": 83.5
+        },
+        {
+          "paso": 1750,
+          "bits_por_caracter_entreno": 3.1329,
+          "segundos": 96.9
+        },
+        {
+          "paso": 2000,
+          "bits_por_caracter_entreno": 3.0327,
+          "segundos": 110.6
+        },
+        {
+          "paso": 2250,
+          "bits_por_caracter_entreno": 2.9551,
+          "segundos": 124.4
+        },
+        {
+          "paso": 2500,
+          "bits_por_caracter_entreno": 2.8774,
+          "segundos": 138.3
+        },
+        {
+          "paso": 2750,
+          "bits_por_caracter_entreno": 2.8172,
+          "segundos": 152.2
+        },
+        {
+          "paso": 3000,
+          "bits_por_caracter_entreno": 2.7603,
+          "segundos": 166.1
+        },
+        {
+          "paso": 3250,
+          "bits_por_caracter_entreno": 2.7052,
+          "segundos": 179.9
+        },
+        {
+          "paso": 3500,
+          "bits_por_caracter_entreno": 2.6719,
+          "segundos": 193.6
+        },
+        {
+          "paso": 3750,
+          "bits_por_caracter_entreno": 2.6233,
+          "segundos": 207.3
+        },
+        {
+          "paso": 4000,
+          "bits_por_caracter_entreno": 2.5916,
+          "segundos": 221.0
+        },
+        {
+          "paso": 4250,
+          "bits_por_caracter_entreno": 2.5752,
+          "segundos": 234.8
+        },
+        {
+          "paso": 4500,
+          "bits_por_caracter_entreno": 2.539,
+          "segundos": 248.4
+        },
+        {
+          "paso": 4750,
+          "bits_por_caracter_entreno": 2.5189,
+          "segundos": 262.2
+        },
+        {
+          "paso": 5000,
+          "bits_por_caracter_entreno": 2.5128,
+          "segundos": 275.9
+        }
+      ]
+    },
+    {
+      "variante": "bit_ternario",
+      "vocabulario": 2,
+      "parametros_total": 821760,
+      "parametros_sin_tabla": 821504,
+      "pasos": 5000,
+      "lote": 64,
+      "ventana": 256,
+      "segundos_entreno": 273.3,
+      "dispositivo": "Tesla T4",
+      "pedacitos_por_caracter": 8.2251,
+      "caracteres_en_ventana": 31.1,
+      "palabras_en_ventana": 5.6,
+      "caracteres_de_texto_vistos_entrenando": 9959733,
+      "bits_por_caracter_prueba": 2.5291,
+      "pedacitos_evaluados": 411255,
+      "generacion": {
+        "Tesla T4": {
+          "pasadas": 4032,
+          "segundos": 20.24
+        },
+        "CPU": {
+          "pasadas": 4024,
+          "segundos": 58.16
+        }
+      },
+      "muestra": "Dijo don Quijote a Sancho: de Diosa dole ellos.\n\nEiarle, pues perto al verda mano alumo dicen fuentaraderos acales. Y enstara por sus os enaminante, aquelero en su lo echo de la compada vo me bajo al grecula amoradientos\nentro de la recinas, y las la otra para y no de ser dera que de muer bandecia avobes\ncuebriso lanerles, de la del\nrimeras aballeros de la sentidas.\n\nY ma ver los sabelán que Darrar a su gostribién con algún El harbes de no que a la facier recida de menos;\nallormosos; así sentarle de su tentas consenas. Y,",
+      "curva": [
+        {
+          "paso": 250,
+          "bits_por_caracter_entreno": 7.578,
+          "segundos": 13.2
+        },
+        {
+          "paso": 500,
+          "bits_por_caracter_entreno": 5.816,
+          "segundos": 27.1
+        },
+        {
+          "paso": 750,
+          "bits_por_caracter_entreno": 4.8744,
+          "segundos": 41.9
+        },
+        {
+          "paso": 1000,
+          "bits_por_caracter_entreno": 4.2833,
+          "segundos": 56.0
+        },
+        {
+          "paso": 1250,
+          "bits_por_caracter_entreno": 3.906,
+          "segundos": 69.4
+        },
+        {
+          "paso": 1500,
+          "bits_por_caracter_entreno": 3.6565,
+          "segundos": 82.5
+        },
+        {
+          "paso": 1750,
+          "bits_por_caracter_entreno": 3.4847,
+          "segundos": 95.8
+        },
+        {
+          "paso": 2000,
+          "bits_por_caracter_entreno": 3.3714,
+          "segundos": 109.4
+        },
+        {
+          "paso": 2250,
+          "bits_por_caracter_entreno": 3.2805,
+          "segundos": 123.3
+        },
+        {
+          "paso": 2500,
+          "bits_por_caracter_entreno": 3.2033,
+          "segundos": 137.2
+        },
+        {
+          "paso": 2750,
+          "bits_por_caracter_entreno": 3.1302,
+          "segundos": 151.0
+        },
+        {
+          "paso": 3000,
+          "bits_por_caracter_entreno": 3.0725,
+          "segundos": 164.6
+        },
+        {
+          "paso": 3250,
+          "bits_por_caracter_entreno": 3.0171,
+          "segundos": 178.1
+        },
+        {
+          "paso": 3500,
+          "bits_por_caracter_entreno": 2.9726,
+          "segundos": 191.5
+        },
+        {
+          "paso": 3750,
+          "bits_por_caracter_entreno": 2.9208,
+          "segundos": 205.1
+        },
+        {
+          "paso": 4000,
+          "bits_por_caracter_entreno": 2.8906,
+          "segundos": 218.8
+        },
+        {
+          "paso": 4250,
+          "bits_por_caracter_entreno": 2.8636,
+          "segundos": 232.4
+        },
+        {
+          "paso": 4500,
+          "bits_por_caracter_entreno": 2.8274,
+          "segundos": 246.1
+        },
+        {
+          "paso": 4750,
+          "bits_por_caracter_entreno": 2.806,
+          "segundos": 259.7
+        },
+        {
+          "paso": 5000,
+          "bits_por_caracter_entreno": 2.7966,
+          "segundos": 273.3
+        }
+      ]
+    }
+  ]
+}

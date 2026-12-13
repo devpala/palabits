@@ -1,0 +1,93 @@
+Registro copiado de la salida de Colab (segunda vuelta, primera parte).
+Colab se desconectó durante bit_parches (paso 2000): los archivos de esa sesión se perdieron,
+pero esta salida quedó en pantalla.
+
+Dispositivo: Tesla T4 PyTorch 2.14.1+cu130
+Modelo: 4 capas, dimensión 128, ventana 256, 5000 pasos de 64
+Texto: 2,110,704 caracteres. Entreno: 1,899,633. Prueba: 50,000 (no se usa para entrenar).
+
+=== Variante: palabra ===
+Vocabulario: 8,256 pedacitos distintos. Texto de entreno = 639,363 pedacitos.
+Parámetros: 1,878,272 en total (821,504 sin contar la tabla de pedacitos)
+paso  500 entreno 1.996 texto nuevo 1.838
+paso 1000 entreno 1.624 texto nuevo 1.808
+paso 1500 entreno 1.349 texto nuevo 1.933
+paso 2000 entreno 1.127 texto nuevo 2.129
+paso 2500 entreno 0.944 texto nuevo 2.336
+paso 3000 entreno 0.800 texto nuevo 2.585
+paso 3500 entreno 0.682 texto nuevo 2.805
+paso 4000 entreno 0.590 texto nuevo 3.035
+paso 4500 entreno 0.526 texto nuevo 3.214
+paso 5000 entreno 0.489 texto nuevo 3.336  (472 s)
+Bits por carácter en el texto de prueba: 3.516
+Para escribir 500 caracteres: 165 pedacitos; 0.68 s en Tesla T4, 1.9 s en CPU
+
+=== Variante: token ===
+Vocabulario: 2,000. Texto de entreno = 608,402 pedacitos.
+Parámetros: 1,077,504 en total (821,504 sin contar la tabla)
+paso  500 entreno 1.941 texto nuevo 1.852
+paso 1000 entreno 1.592 texto nuevo 1.729
+paso 1500 entreno 1.417 texto nuevo 1.772
+paso 2000 entreno 1.292 texto nuevo 1.852
+paso 2500 entreno 1.190 texto nuevo 1.942
+paso 3000 entreno 1.103 texto nuevo 2.039
+paso 3500 entreno 1.031 texto nuevo 2.148
+paso 4000 entreno 0.973 texto nuevo 2.234
+paso 4500 entreno 0.930 texto nuevo 2.307
+paso 5000 entreno 0.904 texto nuevo 2.373  (304 s)
+Bits por carácter en el texto de prueba: 2.445
+Para escribir 500 caracteres: 155 pedacitos; 0.4 s en Tesla T4, 0.85 s en CPU
+
+=== Variante: byte ===
+Vocabulario: 256. Texto de entreno = 1,951,262 pedacitos.
+Parámetros: 854,272 en total (821,504 sin contar la tabla)
+paso  500 entreno 2.810 texto nuevo 2.436
+paso 1000 entreno 2.014 texto nuevo 1.943
+paso 1500 entreno 1.805 texto nuevo 1.812
+paso 2000 entreno 1.701 texto nuevo 1.735
+paso 2500 entreno 1.626 texto nuevo 1.714
+paso 3000 entreno 1.567 texto nuevo 1.714
+paso 3500 entreno 1.515 texto nuevo 1.702
+paso 4000 entreno 1.471 texto nuevo 1.702
+paso 4500 entreno 1.439 texto nuevo 1.714
+paso 5000 entreno 1.420 texto nuevo 1.725  (258 s)
+Bits por carácter en el texto de prueba: 1.761
+Para escribir 500 caracteres: 511 pedacitos; 1.6 s en Tesla T4, 4.34 s en CPU
+
+=== Variante: bit ===
+Vocabulario: 2. Texto de entreno = 15,610,096 pedacitos.
+Parámetros: 821,760
+paso  500 entreno 5.314 texto nuevo 4.461
+paso 1000 entreno 3.655 texto nuevo 3.188
+paso 1500 entreno 3.226 texto nuevo 2.847
+paso 2000 entreno 3.003 texto nuevo 2.667
+paso 2500 entreno 2.858 texto nuevo 2.511
+paso 3000 entreno 2.745 texto nuevo 2.426
+paso 3500 entreno 2.657 texto nuevo 2.348
+paso 4000 entreno 2.583 texto nuevo 2.280
+paso 4500 entreno 2.531 texto nuevo 2.236
+paso 5000 entreno 2.505 texto nuevo 2.223  (254 s)
+Bits por carácter en el texto de prueba: 2.261
+Para escribir 500 caracteres: 4016 pedacitos; 9.71 s en Tesla T4, 44.5 s en CPU
+
+=== Variante: bit_ternario ===
+Parámetros: 821,760
+paso  500 entreno 5.881 texto nuevo 5.300
+paso 1000 entreno 4.348 texto nuevo 3.922
+paso 1500 entreno 3.707 texto nuevo 3.288
+paso 2000 entreno 3.376 texto nuevo 3.018
+paso 2500 entreno 3.181 texto nuevo 2.861
+paso 3000 entreno 3.044 texto nuevo 2.734
+paso 3500 entreno 2.939 texto nuevo 2.608
+paso 4000 entreno 2.852 texto nuevo 2.557
+paso 4500 entreno 2.787 texto nuevo 2.500
+paso 5000 entreno 2.754 texto nuevo 2.468  (253 s)
+Bits por carácter en el texto de prueba: 2.495
+Para escribir 500 caracteres: 4064 pedacitos; 20.67 s en Tesla T4, 58.02 s en CPU
+
+=== Variante: bit_parches (cortada en el paso 2000) ===
+Parámetros: 995,136
+paso  500 entreno 3.649 texto nuevo 3.441
+paso 1000 entreno 3.011 texto nuevo 2.763
+paso 1500 entreno 2.435 texto nuevo 2.296
+paso 2000 entreno 2.149 texto nuevo 2.058  (406 s)
