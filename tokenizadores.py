@@ -170,6 +170,6 @@ def armar(nombre, texto_entreno, tam_bpe=2000, max_palabras=8000):
         return BPE(texto_entreno, tam_bpe)
     if nombre == "byte":
         return Byte()
-    if nombre in ("bit", "bit_ternario", "bit_parches"):
+    if nombre in ("bit", "bit_ternario", "bit_parches", "bit_parches_ternario"):
         return Bit()
     raise ValueError(nombre)

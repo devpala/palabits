@@ -9,6 +9,7 @@ Variantes (se pasan en --variantes; con "@" se elige la forma del modelo):
     bit_ternario                   bits, y los pesos del modelo solo valen -1, 0 o +1
     bit_parches                    bits agrupados en parches de --parche bits: un modelo
                                    grande mira parches y uno chiquito escribe bit por bit
+    bit_parches_ternario           lo mismo, con pesos de -1, 0 o +1 ("todo bits")
     bit@lineal, byte@lineal ...    modelo de costo lineal (tipo Mamba, hecho con minGRU)
     bit@mamba ...                  Mamba de verdad (necesita: pip install mamba-ssm causal-conv1d)
 
@@ -476,10 +477,11 @@ def generar(modelo, tok, n_chars, disp, temperatura=0.8, semilla=0, inicio=INICI
 
 def armar_modelo(variante, arq, tok, args):
     capas, dim, cabezas = args.capas, args.dim, args.cabezas
-    if variante == "bit_parches":
+    if variante.startswith("bit_parches"):
         if arq != "transformer":
             raise ValueError("bit_parches solo está hecho con transformer")
-        return ModeloParches(args.ctx, args.parche, dim, capas, cabezas, args.dim_local)
+        return ModeloParches(args.ctx, args.parche, dim, capas, cabezas, args.dim_local,
+                             ternario=variante.endswith("_ternario"))
     return Modelo(tok.tam_vocab, args.ctx, dim, capas, cabezas,
                   ternario=(variante == "bit_ternario"), arquitectura=arq)
 
