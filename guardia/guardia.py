@@ -213,6 +213,13 @@ def detecta_con_falsas(normal, ataque, falsas=0.01):
     return float((ataque > corte).mean()), float(corte)
 
 
+def por_flujo(s, flujos):
+    """Promedia la sorpresa de los paquetes de cada conexión (flujo). Devuelve (sorpresas, ids)."""
+    ids, inv = np.unique(flujos, return_inverse=True)
+    suma = np.bincount(inv, weights=s)
+    return suma / np.bincount(inv), ids
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("archivos", nargs="+")
@@ -285,12 +292,28 @@ def main():
                 "auc": round(auc(s_n, s_a), 4), "detecta_con_1pct_falsas": round(det, 4),
                 "sorpresa_normal": round(float(np.median(s_n)), 3), "sorpresa_ataque": round(float(np.median(s_a)), 3),
                 "por_ataque": {}}
+        # por conexión: un ataque de fuerza bruta son muchos paquetes "normales"; junta la sorpresa de toda la conexión
+        if (flujos >= 0).any():
+            f_n, _ = por_flujo(s_n, flujos[prueba_normal])
+            f_a, ids_a = por_flujo(s_a, flujos[prueba_ataque])
+            det_f, corte_f = detecta_con_falsas(f_n, f_a)
+            fila["conexiones"] = {"normales": len(f_n), "ataques": len(f_a), "auc": round(auc(f_n, f_a), 4),
+                                  "detecta_con_1pct_falsas": round(det_f, 4)}
+            et_f = {}
+            for f, e in zip(flujos[prueba_ataque], etiquetas[prueba_ataque]):
+                et_f.setdefault(f, e)
+            et_fa = np.array([et_f[i] for i in ids_a])
+            print(f"  Por conexión ({len(f_n):,} normales, {len(f_a):,} de ataque): AUC {auc(f_n, f_a):.3f} | "
+                  f"con 1% de falsas alarmas detecta {det_f:.1%}", flush=True)
         et_a = etiquetas[prueba_ataque]
         for t in tipos:
             sel = et_a == t
             if sel.sum() >= 50:
                 fila["por_ataque"][t] = {"paquetes": int(sel.sum()), "auc": round(auc(s_n, s_a[sel]), 4),
                                          "detecta_con_1pct_falsas": round(float((s_a[sel] > corte).mean()), 4)}
+                if "conexiones" in fila and (et_fa == t).sum() >= 5:
+                    fila["por_ataque"][t]["conexiones"] = int((et_fa == t).sum())
+                    fila["por_ataque"][t]["detecta_conexiones"] = round(float((f_a[et_fa == t] > corte_f).mean()), 4)
         print(f"  AUC {fila['auc']:.3f} | con 1% de falsas alarmas detecta {det:.1%} | "
               f"{us:.1f} µs por paquete | sorpresa normal {fila['sorpresa_normal']} vs ataque {fila['sorpresa_ataque']}\n",
               flush=True)
@@ -299,10 +322,13 @@ def main():
             json.dump({"archivos": [os.path.basename(a) for a in args.archivos], "ips_borradas": not args.dejar_ips,
                        "resultados": resultados}, f, ensure_ascii=False, indent=2)
 
-    cab = "| Modelo | Parámetros | AUC (1 = perfecto, 0,5 = azar) | Detecta con 1% de falsas alarmas | µs por paquete |"
-    filas = [cab, "|---|---|---|---|---|"]
+    cab = ("| Modelo | Parámetros | AUC por paquete (1 = perfecto, 0,5 = azar) | Detecta por paquete (1% falsas) "
+           "| AUC por conexión | Detecta por conexión (1% falsas) | µs por paquete |")
+    filas = [cab, "|---|---|---|---|---|---|---|"]
     for r in resultados:
+        c = r.get("conexiones", {})
         filas.append(f"| {r['modelo']} | {r['parametros']:,} | {r['auc']:.3f} | {r['detecta_con_1pct_falsas']:.1%} | "
+                     f"{c.get('auc', float('nan')):.3f} | {c.get('detecta_con_1pct_falsas', float('nan')):.1%} | "
                      f"{r['microsegundos_por_paquete']} |")
     ataques = sorted({t for r in resultados for t in r["por_ataque"]})
     filas2 = ["| Ataque | Paquetes | " + " | ".join(r["modelo"] for r in resultados) + " |",
@@ -310,10 +336,12 @@ def main():
     for t in ataques:
         n = next(r["por_ataque"][t]["paquetes"] for r in resultados if t in r["por_ataque"])
         filas2.append(f"| {t} | {n:,} | " + " | ".join(
-            f"{r['por_ataque'][t]['detecta_con_1pct_falsas']:.0%}" if t in r["por_ataque"] else "-" for r in resultados) + " |")
+            (f"{r['por_ataque'][t]['detecta_con_1pct_falsas']:.0%} paq / "
+             + (f"{r['por_ataque'][t]['detecta_conexiones']:.0%} con" if "detecta_conexiones" in r["por_ataque"][t] else "-"))
+            if t in r["por_ataque"] else "-" for r in resultados) + " |")
     md = ("Aprende solo con tráfico normal; mide la sorpresa de cada paquete nuevo. "
           f"IPs borradas: {'sí' if not args.dejar_ips else 'no'}.\n\n" + "\n".join(filas)
-          + "\n\nPor tipo de ataque (porcentaje detectado con 1% de falsas alarmas):\n\n" + "\n".join(filas2) + "\n")
+          + "\n\nPor tipo de ataque (detectado con 1% de falsas alarmas, por paquete / por conexión):\n\n" + "\n".join(filas2) + "\n")
     with open(os.path.join(args.salida, "guardia.md"), "w", encoding="utf-8") as f:
         f.write(md)
     print(md)
