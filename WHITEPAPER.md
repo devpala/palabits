@@ -107,6 +107,24 @@ Same setup, but scored only at the end. Run 1 reproduced the same ordering:
 
 Full tables are in `resultados/` and `resultados_v2/`.
 
+### Side experiment: choosing a command from a closed list
+
+Can a tiny model pick the right one of 24 commands from a spoken-style request it never saw? It learns from 144 examples and is tested on 72 rephrased requests (chance = 4%).
+
+| Method | Seen requests | **New requests** | ms per request |
+|---|---|---|---|
+| character-trigram similarity (no neural net) | 100% | **40%** | 1.6 |
+| bytes, from scratch | 99% | 19% | 4.0 |
+| bits, from scratch | 9% | 6% | 17.5 |
+| bytes, pre-trained on *Don Quixote* | 100% | 15% | 6.9 |
+| bits, pre-trained on *Don Quixote* | 39% | 4% | 8.3 |
+
+This is a negative result, reported as such. With 144 examples, the small models memorize instead of generalizing, and simple similarity wins. Pre-training on 17th-century prose does not help with modern commands. A useful command picker will need much more varied data, or pre-training on modern text.
+
+### Browser demo
+
+`resultados_v3/escribir_byte.html` runs the byte model in plain JavaScript, offline, with no install. It was checked against PyTorch: for the prompt "En un lugar de la Mancha", the top-5 next-byte scores match to 4 decimals. On an ordinary PC it writes 400 characters in 1.1 s.
+
 ## 4. What we learned
 
 1. **Plain bits learn, but pay the full 8× price.**
@@ -128,7 +146,6 @@ Full tables are in `resultados/` and `resultados_v2/`.
 - Tiny models (~1M parameters), one corpus (a single 17th-century novel), one random seed.
 - Run 2 picked the "best step" on the first part of the test split. The code now uses a separate validation slice.
 - Generation timing uses a simple Python loop that re-reads the whole window for each step, so the times are an upper bound.
-- The browser demo (`web/`) runs the byte model in plain JavaScript. It has not yet been checked numerically against PyTorch.
 - No learned patch boundaries yet: patches are fixed at 8 bits.
 
 ## 6. Roadmap
@@ -138,7 +155,9 @@ Full tables are in `resultados/` and `resultados_v2/`.
 3. **Photonic simulation.** Add the noise and low precision of optical computing to the model's matrix products. Test whether all-bit / ternary models survive better than standard ones before building any hardware.
 4. **Runtime without CUDA or PyTorch.** A small C runtime for the all-bit model that runs on any CPU. Measure speed and energy.
 5. **Raw binaries.** Apply bit/byte models to compiled code, where tokenizers built for text do poorly: understanding machine code and analyzing binaries for defense.
-6. **Learned patch boundaries.** Let the model decide where patches start (BLT-style).
+6. **Command picking with real data.** Retry the closed-list command picker with many more varied examples and modern pre-training, as a small, deterministic piece inside voice-driven agents running on cheap servers.
+7. **Machine sensors.** Use bit/byte models on raw sensor and machine-protocol streams for failure prediction on microcontrollers, starting from public bearing-failure datasets and a simple-threshold baseline.
+8. **Learned patch boundaries.** Let the model decide where patches start (BLT-style).
 
 ## 7. Reproduce
 
