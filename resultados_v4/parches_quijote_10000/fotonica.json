@@ -1,0 +1,79 @@
+{
+  "condiciones": [
+    "ideal",
+    "ruido 1%",
+    "ruido 2%",
+    "ruido 5%",
+    "ruido 10%",
+    "ruido 20%",
+    "ruido 30%",
+    "8 bits",
+    "6 bits",
+    "4 bits",
+    "3 bits",
+    "chip realista (5% + 6 bits)",
+    "chip barato (10% + 4 bits)"
+  ],
+  "modelos": [
+    {
+      "modelo": "bit_parches",
+      "fraccion_en_luz": 0.963,
+      "bpc": {
+        "ideal": 1.7292,
+        "ruido 1%": 1.741,
+        "ruido 2%": 1.7809,
+        "ruido 5%": 2.197,
+        "ruido 10%": 4.0002,
+        "ruido 20%": 8.1811,
+        "ruido 30%": 11.6587,
+        "8 bits": 1.7602,
+        "6 bits": 2.7813,
+        "4 bits": 9.8869,
+        "3 bits": 17.0877,
+        "chip realista (5% + 6 bits)": 3.3932,
+        "chip barato (10% + 4 bits)": 10.275
+      },
+      "muestra_chip_realista": "Dijo don Quijote a Sancho: ':''más\nrusada ruinellas,\nque solos puedieron con siendras alemos.\n'Vorrizasmos y llasos y estano de unosla\n\nconsias los ostraño don a An bisiezas mi eleror yo, cuando, dige Pata-\ncuandirado pocontante, taríz(esantantades, ya yo son e el\nno quese ponena, en\nfrima.\n\n\nElo damlón a lo,\ndenunario, y a h"
+    },
+    {
+      "modelo": "bit_parches_ternario",
+      "fraccion_en_luz": 0.963,
+      "bpc": {
+        "ideal": 1.8673,
+        "ruido 1%": 1.8718,
+        "ruido 2%": 1.886,
+        "ruido 5%": 2.0067,
+        "ruido 10%": 2.5753,
+        "ruido 20%": 4.4066,
+        "ruido 30%": 6.2813,
+        "8 bits": 1.8707,
+        "6 bits": 1.9455,
+        "4 bits": 4.0897,
+        "3 bits": 8.3438,
+        "chip realista (5% + 6 bits)": 2.1055,
+        "chip barato (10% + 4 bits)": 4.6043
+      },
+      "muestra_chip_realista": "Dijo don Quijote a Sancho: #Tertarros; porque, Valíme la\nsobredito ancho caballero de los tengantes pecho, por aquella dese\nporde; mas manos, más dejades veros a Llegarme del Sancho, con la motay\nde florta, gran buena rosa podr y el ánimio, sin tendiendo los de estos\nque acrecienta a no era el entemidoso a lícito a venta de n"
+    },
+    {
+      "modelo": "byte",
+      "fraccion_en_luz": 0.921,
+      "bpc": {
+        "ideal": 1.6837,
+        "ruido 1%": 1.6879,
+        "ruido 2%": 1.7001,
+        "ruido 5%": 1.7977,
+        "ruido 10%": 2.2815,
+        "ruido 20%": 4.2441,
+        "ruido 30%": 5.9852,
+        "8 bits": 1.6927,
+        "6 bits": 1.882,
+        "4 bits": 5.2195,
+        "3 bits": 10.3055,
+        "chip realista (5% + 6 bits)": 2.038,
+        "chip barato (10% + 4 bits)": 5.5143
+      },
+      "muestra_chip_realista": "Dijo don Quijote a Sancho: los\nentrarones a la donde gar, y, abundaron podaían solas y atacas y\ngobernadores de cabras de sus abunos cuadrilleros y engendien al vizcaño,\npara quitalle la maneriega, arrendarando entoncer dél nina divina: ¡adere\nfalige hoy de mis enallabamientos pidosores! ¡calla yo soberaya perle el\ndejo en An"
+    }
+  ]
+}

@@ -1,0 +1,790 @@
+{
+  "dispositivo": "Tesla T4",
+  "torch": "2.14.1+cu130",
+  "config": {
+    "tamano": "chico",
+    "capas": 4,
+    "dim": 128,
+    "cabezas": 4,
+    "dim_local": 64,
+    "lr": 0.002,
+    "ctx": 256,
+    "parche": 8,
+    "pasos": 10000,
+    "lote": 64,
+    "corpus": "quijote",
+    "mb": 100,
+    "chars_prueba": 50000
+  },
+  "chars_por_palabra": 5.56,
+  "variantes": [
+    {
+      "variante": "byte",
+      "arquitectura": "transformer",
+      "vocabulario": 256,
+      "parametros_total": 854272,
+      "parametros_sin_tabla": 821504,
+      "pasos": 10000,
+      "lote": 64,
+      "ventana_pedacitos": 256,
+      "segundos_entreno": 530.7,
+      "dispositivo": "Tesla T4",
+      "pedacitos_por_caracter": 1.0281,
+      "caracteres_en_ventana": 249.0,
+      "palabras_en_ventana": 44.8,
+      "caracteres_de_texto_vistos_entrenando": 159355730,
+      "vueltas_al_texto": 84.0,
+      "bits_por_caracter_prueba": 1.9714,
+      "bits_por_caracter_prueba_mejor_momento": 1.7384,
+      "mejor_bits_por_caracter_prueba": 1.7113,
+      "mejor_paso": 4000,
+      "generacion": {
+        "Tesla T4": {
+          "pasadas": 507,
+          "pasadas_modelo_grande": 507,
+          "segundos": 1.77
+        },
+        "CPU": {
+          "pasadas": 508,
+          "pasadas_modelo_grande": 508,
+          "segundos": 4.2
+        }
+      },
+      "muestra": "Dijo don Quijote a Sancho: el cual, sobre tan\ngrande en el frío, y a sus pastores y para su padre, cuando lo seguía le\nabrazaron del rostro a los tijerros, y así, otro de aquellos que cantan a\nningún tropezó nuevas de hablarle en lo fieros, ni arrojas ni deseosos\nfingidos, se hubo sido, y darás a la mano tragedamente; a los galeotes\ncon la verdad, que disten a tirarse destas blancas, y a sus hermosuras, se\npusieron sus ansi las circunvecinas, no sólo en estas tales, sino llevar a\ncada paso, y durmiendo las respuestas y su",
+      "curva": [
+        {
+          "paso": 250,
+          "bits_por_caracter_entreno": 4.0656,
+          "segundos": 12.0
+        },
+        {
+          "paso": 500,
+          "bits_por_caracter_entreno": 2.799,
+          "segundos": 23.9,
+          "bits_por_caracter_prueba": 2.4233
+        },
+        {
+          "paso": 750,
+          "bits_por_caracter_entreno": 2.2647,
+          "segundos": 36.0
+        },
+        {
+          "paso": 1000,
+          "bits_por_caracter_entreno": 2.0141,
+          "segundos": 48.4,
+          "bits_por_caracter_prueba": 1.9351
+        },
+        {
+          "paso": 1250,
+          "bits_por_caracter_entreno": 1.8901,
+          "segundos": 61.2
+        },
+        {
+          "paso": 1500,
+          "bits_por_caracter_entreno": 1.8107,
+          "segundos": 74.1,
+          "bits_por_caracter_prueba": 1.7963
+        },
+        {
+          "paso": 1750,
+          "bits_por_caracter_entreno": 1.7558,
+          "segundos": 87.7
+        },
+        {
+          "paso": 2000,
+          "bits_por_caracter_entreno": 1.7123,
+          "segundos": 101.9,
+          "bits_por_caracter_prueba": 1.7821
+        },
+        {
+          "paso": 2250,
+          "bits_por_caracter_entreno": 1.677,
+          "segundos": 115.7
+        },
+        {
+          "paso": 2500,
+          "bits_por_caracter_entreno": 1.646,
+          "segundos": 128.7,
+          "bits_por_caracter_prueba": 1.7532
+        },
+        {
+          "paso": 2750,
+          "bits_por_caracter_entreno": 1.6171,
+          "segundos": 141.7
+        },
+        {
+          "paso": 3000,
+          "bits_por_caracter_entreno": 1.598,
+          "segundos": 154.8,
+          "bits_por_caracter_prueba": 1.7225
+        },
+        {
+          "paso": 3250,
+          "bits_por_caracter_entreno": 1.5759,
+          "segundos": 168.4
+        },
+        {
+          "paso": 3500,
+          "bits_por_caracter_entreno": 1.5573,
+          "segundos": 182.1,
+          "bits_por_caracter_prueba": 1.7301
+        },
+        {
+          "paso": 3750,
+          "bits_por_caracter_entreno": 1.5386,
+          "segundos": 195.7
+        },
+        {
+          "paso": 4000,
+          "bits_por_caracter_entreno": 1.5194,
+          "segundos": 208.9,
+          "bits_por_caracter_prueba": 1.7113
+        },
+        {
+          "paso": 4250,
+          "bits_por_caracter_entreno": 1.5012,
+          "segundos": 222.1
+        },
+        {
+          "paso": 4500,
+          "bits_por_caracter_entreno": 1.4848,
+          "segundos": 235.3,
+          "bits_por_caracter_prueba": 1.7352
+        },
+        {
+          "paso": 4750,
+          "bits_por_caracter_entreno": 1.4668,
+          "segundos": 248.8
+        },
+        {
+          "paso": 5000,
+          "bits_por_caracter_entreno": 1.454,
+          "segundos": 262.3,
+          "bits_por_caracter_prueba": 1.7337
+        },
+        {
+          "paso": 5250,
+          "bits_por_caracter_entreno": 1.4335,
+          "segundos": 275.8
+        },
+        {
+          "paso": 5500,
+          "bits_por_caracter_entreno": 1.4232,
+          "segundos": 289.2,
+          "bits_por_caracter_prueba": 1.7441
+        },
+        {
+          "paso": 5750,
+          "bits_por_caracter_entreno": 1.403,
+          "segundos": 302.5
+        },
+        {
+          "paso": 6000,
+          "bits_por_caracter_entreno": 1.389,
+          "segundos": 315.8,
+          "bits_por_caracter_prueba": 1.7679
+        },
+        {
+          "paso": 6250,
+          "bits_por_caracter_entreno": 1.3746,
+          "segundos": 329.3
+        },
+        {
+          "paso": 6500,
+          "bits_por_caracter_entreno": 1.3608,
+          "segundos": 342.7,
+          "bits_por_caracter_prueba": 1.7794
+        },
+        {
+          "paso": 6750,
+          "bits_por_caracter_entreno": 1.349,
+          "segundos": 356.2
+        },
+        {
+          "paso": 7000,
+          "bits_por_caracter_entreno": 1.3329,
+          "segundos": 369.6,
+          "bits_por_caracter_prueba": 1.816
+        },
+        {
+          "paso": 7250,
+          "bits_por_caracter_entreno": 1.3243,
+          "segundos": 383.1
+        },
+        {
+          "paso": 7500,
+          "bits_por_caracter_entreno": 1.3135,
+          "segundos": 396.5,
+          "bits_por_caracter_prueba": 1.8185
+        },
+        {
+          "paso": 7750,
+          "bits_por_caracter_entreno": 1.3037,
+          "segundos": 410.0
+        },
+        {
+          "paso": 8000,
+          "bits_por_caracter_entreno": 1.29,
+          "segundos": 423.3,
+          "bits_por_caracter_prueba": 1.8557
+        },
+        {
+          "paso": 8250,
+          "bits_por_caracter_entreno": 1.2788,
+          "segundos": 436.7
+        },
+        {
+          "paso": 8500,
+          "bits_por_caracter_entreno": 1.2719,
+          "segundos": 450.1,
+          "bits_por_caracter_prueba": 1.8793
+        },
+        {
+          "paso": 8750,
+          "bits_por_caracter_entreno": 1.2654,
+          "segundos": 463.6
+        },
+        {
+          "paso": 9000,
+          "bits_por_caracter_entreno": 1.2562,
+          "segundos": 476.9,
+          "bits_por_caracter_prueba": 1.9017
+        },
+        {
+          "paso": 9250,
+          "bits_por_caracter_entreno": 1.2498,
+          "segundos": 490.4
+        },
+        {
+          "paso": 9500,
+          "bits_por_caracter_entreno": 1.2468,
+          "segundos": 503.7,
+          "bits_por_caracter_prueba": 1.907
+        },
+        {
+          "paso": 9750,
+          "bits_por_caracter_entreno": 1.2403,
+          "segundos": 517.2
+        },
+        {
+          "paso": 10000,
+          "bits_por_caracter_entreno": 1.2363,
+          "segundos": 530.7,
+          "bits_por_caracter_prueba": 1.9343
+        }
+      ]
+    },
+    {
+      "variante": "bit_parches",
+      "arquitectura": "transformer",
+      "vocabulario": 2,
+      "parametros_total": 995136,
+      "parametros_sin_tabla": 995136,
+      "pasos": 10000,
+      "lote": 64,
+      "ventana_pedacitos": 2048,
+      "segundos_entreno": 2038.7,
+      "dispositivo": "Tesla T4",
+      "pedacitos_por_caracter": 8.2251,
+      "caracteres_en_ventana": 249.0,
+      "palabras_en_ventana": 44.8,
+      "caracteres_de_texto_vistos_entrenando": 159355730,
+      "vueltas_al_texto": 84.0,
+      "bits_por_caracter_prueba": 1.8647,
+      "bits_por_caracter_prueba_mejor_momento": 1.79,
+      "mejor_bits_por_caracter_prueba": 1.7612,
+      "mejor_paso": 6500,
+      "generacion": {
+        "Tesla T4": {
+          "pasadas": 4088,
+          "pasadas_modelo_grande": 511,
+          "segundos": 7.71
+        },
+        "CPU": {
+          "pasadas": 4056,
+          "pasadas_modelo_grande": 507,
+          "segundos": 7.89
+        }
+      },
+      "muestra": "Dijo don Quijote a Sancho: ''me licencia el gobierno, dios cuando\nla había dicho, que poner con el muchacho amiga. Y el señor don Quijote\nhabían de creer que te llegaron a la corte, sin mezclarda la de la himosta\nde don Quijote, y el deseo, le hizo, le pareció que se le parecåa en\nun barbero caballero: rey o nos podrá ser las razones del cabrero y\nle pareció.\n\nY, aunque será qué te retirase. Así como lo encaminaba por lo que me acomodó,\nque el sentido, en los dos saliones, o, a no sentarle barbas, aunque las\ncriaban de vu",
+      "curva": [
+        {
+          "paso": 250,
+          "bits_por_caracter_entreno": 6.1446,
+          "segundos": 51.5
+        },
+        {
+          "paso": 500,
+          "bits_por_caracter_entreno": 3.6343,
+          "segundos": 102.6,
+          "bits_por_caracter_prueba": 3.3924
+        },
+        {
+          "paso": 750,
+          "bits_por_caracter_entreno": 3.3402,
+          "segundos": 153.6
+        },
+        {
+          "paso": 1000,
+          "bits_por_caracter_entreno": 3.0264,
+          "segundos": 204.8,
+          "bits_por_caracter_prueba": 2.7444
+        },
+        {
+          "paso": 1250,
+          "bits_por_caracter_entreno": 2.6622,
+          "segundos": 255.7
+        },
+        {
+          "paso": 1500,
+          "bits_por_caracter_entreno": 2.4136,
+          "segundos": 306.6,
+          "bits_por_caracter_prueba": 2.2359
+        },
+        {
+          "paso": 1750,
+          "bits_por_caracter_entreno": 2.2408,
+          "segundos": 357.6
+        },
+        {
+          "paso": 2000,
+          "bits_por_caracter_entreno": 2.1232,
+          "segundos": 408.4,
+          "bits_por_caracter_prueba": 2.0292
+        },
+        {
+          "paso": 2250,
+          "bits_por_caracter_entreno": 2.0332,
+          "segundos": 459.4
+        },
+        {
+          "paso": 2500,
+          "bits_por_caracter_entreno": 1.9719,
+          "segundos": 510.2,
+          "bits_por_caracter_prueba": 1.9515
+        },
+        {
+          "paso": 2750,
+          "bits_por_caracter_entreno": 1.9205,
+          "segundos": 561.2
+        },
+        {
+          "paso": 3000,
+          "bits_por_caracter_entreno": 1.8784,
+          "segundos": 611.9,
+          "bits_por_caracter_prueba": 1.8769
+        },
+        {
+          "paso": 3250,
+          "bits_por_caracter_entreno": 1.8441,
+          "segundos": 663.0
+        },
+        {
+          "paso": 3500,
+          "bits_por_caracter_entreno": 1.8172,
+          "segundos": 713.8,
+          "bits_por_caracter_prueba": 1.8356
+        },
+        {
+          "paso": 3750,
+          "bits_por_caracter_entreno": 1.786,
+          "segundos": 764.8
+        },
+        {
+          "paso": 4000,
+          "bits_por_caracter_entreno": 1.7608,
+          "segundos": 815.7,
+          "bits_por_caracter_prueba": 1.8166
+        },
+        {
+          "paso": 4250,
+          "bits_por_caracter_entreno": 1.7412,
+          "segundos": 866.8
+        },
+        {
+          "paso": 4500,
+          "bits_por_caracter_entreno": 1.7186,
+          "segundos": 917.7,
+          "bits_por_caracter_prueba": 1.7885
+        },
+        {
+          "paso": 4750,
+          "bits_por_caracter_entreno": 1.7005,
+          "segundos": 968.7
+        },
+        {
+          "paso": 5000,
+          "bits_por_caracter_entreno": 1.6855,
+          "segundos": 1019.6,
+          "bits_por_caracter_prueba": 1.7747
+        },
+        {
+          "paso": 5250,
+          "bits_por_caracter_entreno": 1.6722,
+          "segundos": 1070.5
+        },
+        {
+          "paso": 5500,
+          "bits_por_caracter_entreno": 1.6535,
+          "segundos": 1121.3,
+          "bits_por_caracter_prueba": 1.7633
+        },
+        {
+          "paso": 5750,
+          "bits_por_caracter_entreno": 1.6377,
+          "segundos": 1172.3
+        },
+        {
+          "paso": 6000,
+          "bits_por_caracter_entreno": 1.6237,
+          "segundos": 1223.1,
+          "bits_por_caracter_prueba": 1.7915
+        },
+        {
+          "paso": 6250,
+          "bits_por_caracter_entreno": 1.6101,
+          "segundos": 1274.1
+        },
+        {
+          "paso": 6500,
+          "bits_por_caracter_entreno": 1.5965,
+          "segundos": 1324.9,
+          "bits_por_caracter_prueba": 1.7612
+        },
+        {
+          "paso": 6750,
+          "bits_por_caracter_entreno": 1.5877,
+          "segundos": 1375.9
+        },
+        {
+          "paso": 7000,
+          "bits_por_caracter_entreno": 1.5743,
+          "segundos": 1426.7,
+          "bits_por_caracter_prueba": 1.7709
+        },
+        {
+          "paso": 7250,
+          "bits_por_caracter_entreno": 1.5612,
+          "segundos": 1477.8
+        },
+        {
+          "paso": 7500,
+          "bits_por_caracter_entreno": 1.5505,
+          "segundos": 1528.5,
+          "bits_por_caracter_prueba": 1.7816
+        },
+        {
+          "paso": 7750,
+          "bits_por_caracter_entreno": 1.5427,
+          "segundos": 1579.5
+        },
+        {
+          "paso": 8000,
+          "bits_por_caracter_entreno": 1.5303,
+          "segundos": 1630.3,
+          "bits_por_caracter_prueba": 1.7896
+        },
+        {
+          "paso": 8250,
+          "bits_por_caracter_entreno": 1.5264,
+          "segundos": 1681.6
+        },
+        {
+          "paso": 8500,
+          "bits_por_caracter_entreno": 1.5203,
+          "segundos": 1732.4,
+          "bits_por_caracter_prueba": 1.7945
+        },
+        {
+          "paso": 8750,
+          "bits_por_caracter_entreno": 1.5086,
+          "segundos": 1783.8
+        },
+        {
+          "paso": 9000,
+          "bits_por_caracter_entreno": 1.4999,
+          "segundos": 1834.5,
+          "bits_por_caracter_prueba": 1.8034
+        },
+        {
+          "paso": 9250,
+          "bits_por_caracter_entreno": 1.4957,
+          "segundos": 1885.6
+        },
+        {
+          "paso": 9500,
+          "bits_por_caracter_entreno": 1.4903,
+          "segundos": 1936.3,
+          "bits_por_caracter_prueba": 1.8166
+        },
+        {
+          "paso": 9750,
+          "bits_por_caracter_entreno": 1.4874,
+          "segundos": 1987.7
+        },
+        {
+          "paso": 10000,
+          "bits_por_caracter_entreno": 1.4843,
+          "segundos": 2038.6,
+          "bits_por_caracter_prueba": 1.8286
+        }
+      ]
+    },
+    {
+      "variante": "bit_parches_ternario",
+      "arquitectura": "transformer",
+      "vocabulario": 2,
+      "parametros_total": 995136,
+      "parametros_sin_tabla": 995136,
+      "pasos": 10000,
+      "lote": 64,
+      "ventana_pedacitos": 2048,
+      "segundos_entreno": 2035.4,
+      "dispositivo": "Tesla T4",
+      "pedacitos_por_caracter": 8.2251,
+      "caracteres_en_ventana": 249.0,
+      "palabras_en_ventana": 44.8,
+      "caracteres_de_texto_vistos_entrenando": 159355730,
+      "vueltas_al_texto": 84.0,
+      "bits_por_caracter_prueba": 1.9253,
+      "bits_por_caracter_prueba_mejor_momento": 1.9253,
+      "mejor_bits_por_caracter_prueba": 1.8922,
+      "mejor_paso": 10000,
+      "generacion": {
+        "Tesla T4": {
+          "pasadas": 4024,
+          "pasadas_modelo_grande": 503,
+          "segundos": 14.36
+        },
+        "CPU": {
+          "pasadas": 4120,
+          "pasadas_modelo_grande": 515,
+          "segundos": 14.76
+        }
+      },
+      "muestra": "Dijo don Quijote a Sancho: de la hora, que se olgaa y dios se pedirla\nera el ninguno, menos de nombre dellos aguas, y en un replicitas, pero no\nmenos que tambió en manera bachiller, o su somo del aliento; pero, adiente\nSancho Panza, el entendimiento nos presontes, de ser desta buen dista con\nellos viento se podo las pedir de ser en su escudero a ver esto hubo los\nhonradores por en ellos, que darme o los dos que los invenseían\nllanto en con mucho que el será a menester o prado, y no silvo a los poes\nde la entera quebra hab",
+      "curva": [
+        {
+          "paso": 250,
+          "bits_por_caracter_entreno": 6.2978,
+          "segundos": 52.0
+        },
+        {
+          "paso": 500,
+          "bits_por_caracter_entreno": 4.163,
+          "segundos": 103.1,
+          "bits_por_caracter_prueba": 3.6741
+        },
+        {
+          "paso": 750,
+          "bits_por_caracter_entreno": 3.5537,
+          "segundos": 154.4
+        },
+        {
+          "paso": 1000,
+          "bits_por_caracter_entreno": 3.4216,
+          "segundos": 205.5,
+          "bits_por_caracter_prueba": 3.3324
+        },
+        {
+          "paso": 1250,
+          "bits_por_caracter_entreno": 3.2535,
+          "segundos": 256.4
+        },
+        {
+          "paso": 1500,
+          "bits_por_caracter_entreno": 2.9934,
+          "segundos": 307.2,
+          "bits_por_caracter_prueba": 2.8275
+        },
+        {
+          "paso": 1750,
+          "bits_por_caracter_entreno": 2.7534,
+          "segundos": 358.0
+        },
+        {
+          "paso": 2000,
+          "bits_por_caracter_entreno": 2.5821,
+          "segundos": 408.9,
+          "bits_por_caracter_prueba": 2.4447
+        },
+        {
+          "paso": 2250,
+          "bits_por_caracter_entreno": 2.4636,
+          "segundos": 459.7
+        },
+        {
+          "paso": 2500,
+          "bits_por_caracter_entreno": 2.3844,
+          "segundos": 510.4,
+          "bits_por_caracter_prueba": 2.2816
+        },
+        {
+          "paso": 2750,
+          "bits_por_caracter_entreno": 2.319,
+          "segundos": 561.3
+        },
+        {
+          "paso": 3000,
+          "bits_por_caracter_entreno": 2.272,
+          "segundos": 612.0,
+          "bits_por_caracter_prueba": 2.2205
+        },
+        {
+          "paso": 3250,
+          "bits_por_caracter_entreno": 2.2286,
+          "segundos": 663.0
+        },
+        {
+          "paso": 3500,
+          "bits_por_caracter_entreno": 2.1948,
+          "segundos": 713.6,
+          "bits_por_caracter_prueba": 2.1349
+        },
+        {
+          "paso": 3750,
+          "bits_por_caracter_entreno": 2.1605,
+          "segundos": 764.5
+        },
+        {
+          "paso": 4000,
+          "bits_por_caracter_entreno": 2.1328,
+          "segundos": 815.3,
+          "bits_por_caracter_prueba": 2.1007
+        },
+        {
+          "paso": 4250,
+          "bits_por_caracter_entreno": 2.113,
+          "segundos": 866.1
+        },
+        {
+          "paso": 4500,
+          "bits_por_caracter_entreno": 2.0876,
+          "segundos": 916.9,
+          "bits_por_caracter_prueba": 2.0371
+        },
+        {
+          "paso": 4750,
+          "bits_por_caracter_entreno": 2.0706,
+          "segundos": 967.9
+        },
+        {
+          "paso": 5000,
+          "bits_por_caracter_entreno": 2.055,
+          "segundos": 1018.6,
+          "bits_por_caracter_prueba": 2.0271
+        },
+        {
+          "paso": 5250,
+          "bits_por_caracter_entreno": 2.0438,
+          "segundos": 1069.6
+        },
+        {
+          "paso": 5500,
+          "bits_por_caracter_entreno": 2.0241,
+          "segundos": 1120.4,
+          "bits_por_caracter_prueba": 2.0155
+        },
+        {
+          "paso": 5750,
+          "bits_por_caracter_entreno": 2.0112,
+          "segundos": 1171.3
+        },
+        {
+          "paso": 6000,
+          "bits_por_caracter_entreno": 1.9996,
+          "segundos": 1222.2,
+          "bits_por_caracter_prueba": 2.0234
+        },
+        {
+          "paso": 6250,
+          "bits_por_caracter_entreno": 1.9874,
+          "segundos": 1273.3
+        },
+        {
+          "paso": 6500,
+          "bits_por_caracter_entreno": 1.9755,
+          "segundos": 1324.1,
+          "bits_por_caracter_prueba": 1.9751
+        },
+        {
+          "paso": 6750,
+          "bits_por_caracter_entreno": 1.9685,
+          "segundos": 1374.9
+        },
+        {
+          "paso": 7000,
+          "bits_por_caracter_entreno": 1.9585,
+          "segundos": 1425.6,
+          "bits_por_caracter_prueba": 1.9393
+        },
+        {
+          "paso": 7250,
+          "bits_por_caracter_entreno": 1.9474,
+          "segundos": 1476.5
+        },
+        {
+          "paso": 7500,
+          "bits_por_caracter_entreno": 1.9364,
+          "segundos": 1527.2,
+          "bits_por_caracter_prueba": 1.9376
+        },
+        {
+          "paso": 7750,
+          "bits_por_caracter_entreno": 1.9319,
+          "segundos": 1578.1
+        },
+        {
+          "paso": 8000,
+          "bits_por_caracter_entreno": 1.9206,
+          "segundos": 1628.8,
+          "bits_por_caracter_prueba": 1.9228
+        },
+        {
+          "paso": 8250,
+          "bits_por_caracter_entreno": 1.9215,
+          "segundos": 1679.7
+        },
+        {
+          "paso": 8500,
+          "bits_por_caracter_entreno": 1.9148,
+          "segundos": 1730.4,
+          "bits_por_caracter_prueba": 1.9246
+        },
+        {
+          "paso": 8750,
+          "bits_por_caracter_entreno": 1.9065,
+          "segundos": 1781.3
+        },
+        {
+          "paso": 9000,
+          "bits_por_caracter_entreno": 1.8985,
+          "segundos": 1832.1,
+          "bits_por_caracter_prueba": 1.903
+        },
+        {
+          "paso": 9250,
+          "bits_por_caracter_entreno": 1.8954,
+          "segundos": 1882.9
+        },
+        {
+          "paso": 9500,
+          "bits_por_caracter_entreno": 1.8934,
+          "segundos": 1933.6,
+          "bits_por_caracter_prueba": 1.9049
+        },
+        {
+          "paso": 9750,
+          "bits_por_caracter_entreno": 1.8931,
+          "segundos": 1984.5
+        },
+        {
+          "paso": 10000,
+          "bits_por_caracter_entreno": 1.892,
+          "segundos": 2035.3,
+          "bits_por_caracter_prueba": 1.8922
+        }
+      ]
+    }
+  ]
+}

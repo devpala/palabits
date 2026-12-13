@@ -68,7 +68,7 @@ def leer_paquetes(rutas, largo, max_por_archivo, semilla=0):
               f"flujo='{flujo}', {len(cols_bytes)} columnas de bytes (uso {min(largo, len(cols_bytes))})", flush=True)
         guardados = 0
         prob = min(1.0, max_por_archivo / max(1, pf.metadata.num_rows))
-        for lote in pf.iter_batches(columns=usar, batch_size=200_000):
+        for lote in pf.iter_batches(columns=usar, batch_size=50_000):
             df = lote.to_pandas()
             elegir = rng.random(len(df)) < prob
             df = df[elegir]
@@ -218,7 +218,7 @@ def main():
     ap.add_argument("archivos", nargs="+")
     ap.add_argument("--salida", default="resultados_guardia")
     ap.add_argument("--largo", type=int, default=128, help="bytes de cada paquete que se miran")
-    ap.add_argument("--max-por-archivo", type=int, default=600_000)
+    ap.add_argument("--max-por-archivo", type=int, default=400_000)
     ap.add_argument("--entreno", type=int, default=200_000, help="paquetes normales para aprender")
     ap.add_argument("--pasos", type=int, default=3000)
     ap.add_argument("--lote", type=int, default=64)

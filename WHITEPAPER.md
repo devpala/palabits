@@ -125,6 +125,39 @@ This is a negative result, reported as such. With 144 examples, the small models
 
 `resultados_v3/escribir_byte.html` runs the byte model in plain JavaScript, offline, with no install. It was checked against PyTorch: for the prompt "En un lugar de la Mancha", the top-5 next-byte scores match to 4 decimals. On an ordinary PC it writes 400 characters in 1.1 s.
 
+### Run 3: longer training and a simulated photonic chip
+
+Setup: 10,000 steps on *Don Quixote*. Each model is the checkpoint with the best score on a separate validation slice. Scores are bits per character on held-out text.
+
+| Reads | Params | Best (held-out test) | vs bytes | CPU seconds for 500 chars |
+|---|---|---|---|---|
+| bytes | 0.85M | **1.738** | — | 4.2 |
+| **bits, patches** | 1.00M | **1.790** | +3% | 7.9 |
+| bits, patches, ternary weights ("all-bit") | 1.00M | 1.925 | +11% | 14.8* |
+
+\*Ternary weights are simulated with ordinary floating-point numbers here. On dedicated hardware they would be the cheapest to run.
+
+On this small corpus, both bytes and bit patches reach their best score before step 10,000 and then start to memorize. Closing the remaining 3% gap needs more text.
+
+**Simulated photonic chip.** An optical matrix multiplier is fast and efficient, but it is noisy and has few levels of precision at its inputs and outputs (DAC/ADC). We ran each trained model, without retraining, with:
+- Gaussian noise added to every linear layer's output, relative to that output's RMS;
+- inputs and outputs of those layers rounded to *k* bits.
+
+About 92–96% of each model's weights sit in these layers. Below: bits per character on 20,000 held-out characters (lower is better), and how much worse than ideal.
+
+| Model | Ideal | Noise 5% | Noise 10% | 6-bit I/O | 4-bit I/O | "Realistic chip" (5% + 6 bits) | "Cheap chip" (10% + 4 bits) |
+|---|---|---|---|---|---|---|---|
+| bytes | 1.684 | 1.798 (+7%) | 2.281 (+35%) | 1.882 (+12%) | 5.220 (+210%) | 2.038 (+21%) | 5.514 (+228%) |
+| bits, patches | 1.729 | 2.197 (+27%) | 4.000 (+131%) | 2.781 (+61%) | 9.887 (+472%) | 3.393 (+96%) | 10.275 (+494%) |
+| **bits, patches, ternary** | 1.867 | 2.007 (+7%) | 2.575 (+38%) | **1.946 (+4%)** | **4.090 (+119%)** | 2.106 (+13%) | **4.604 (+147%)** |
+
+What this shows:
+- **The all-bit model (ternary weights) is the most robust to low precision.** At 6 bits it loses only 4%. At 4 bits, and on the "cheap chip", it ends up *better in absolute terms* than the byte model, even though it starts 11% behind.
+- **Plain bit patches are the most fragile.** Reading bits alone does not make a model robust. The robustness comes from training with ternary weights.
+- Under realistic noise (5%), the ternary model and the byte model lose the same share (+7%).
+
+This is a simulation, not real hardware, and it uses a simple noise model. It does, however, give a measurable target for a first photonic prototype: an all-bit model that stays usable on a cheap, imprecise optical chip.
+
 ## 4. What we learned
 
 1. **Plain bits learn, but pay the full 8× price.**
@@ -152,7 +185,7 @@ This is a negative result, reported as such. With 144 examples, the small models
 
 1. **All-bit model.** Combine patches, ternary weights and linear-time steps in one model.
 2. **Real scale.** Train on Spanish Wikipedia (30–100 MB) with checkpoints, comparing all-bit models with bytes and tokens without memorization effects.
-3. **Photonic simulation.** Add the noise and low precision of optical computing to the model's matrix products. Test whether all-bit / ternary models survive better than standard ones before building any hardware.
+3. **Photonic simulation (first results in Run 3).** Next: train *with* the simulated noise (noise-aware training), which usually recovers most of the loss, and model real device noise more faithfully.
 4. **Runtime without CUDA or PyTorch.** A small C runtime for the all-bit model that runs on any CPU. Measure speed and energy.
 5. **Raw binaries.** Apply bit/byte models to compiled code, where tokenizers built for text do poorly: understanding machine code and analyzing binaries for defense.
 6. **Command picking with real data.** Retry the closed-list command picker with many more varied examples and modern pre-training, as a small, deterministic piece inside voice-driven agents running on cheap servers.
