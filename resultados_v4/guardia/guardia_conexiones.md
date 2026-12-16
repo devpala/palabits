@@ -42,3 +42,43 @@ Bot traffic is still hard (14%).
 - One dataset, three files, one seed, a single run. Needs other days/files (DoS, PortScan, Infiltration)
   and repeated seeds.
 - CIC-IDS2017 is a lab capture with known artifacts; results on real networks will be lower.
+
+## Check 1: hide the service port (`--sin-puerto`)
+
+Same data and split; the port bytes in the window header are set to zero.
+
+| Model | AUC | Detects (1% false alarms) |
+|---|---|---|
+| pares | 0.832 | 0.0% |
+| byte | 0.972 | 83.6% |
+| bit_parches | 0.964 | 48.2% |
+
+| Attack | Windows | pares | byte | bit_parches |
+|---|---|---|---|---|
+| Bot | 759 | 0% (AUC 0.47) | 14% (AUC 0.84) | 53% (AUC 0.89) |
+| FTP-Patator | 1,153 | 0% (AUC 0.91) | 100% (AUC 1.00) | 54% (AUC 0.99) |
+| SSH-Patator | 1,231 | 0% (AUC 0.91) | 97% (AUC 1.00) | 73% (AUC 0.99) |
+| Web Attack – Brute Force | 695 | 0% (AUC 0.92) | 100% (AUC 1.00) | 17% (AUC 0.97) |
+| Web Attack – XSS | 403 | 0% (AUC 0.90) | 100% (AUC 1.00) | 1% (AUC 0.95) |
+
+Fair comparison: each attack only against normal windows of the SAME service (port hidden from the model;
+1% false alarms measured on that service's normal traffic):
+
+| Attack | Normal windows, same port | pares | byte | bit_parches |
+|---|---|---|---|---|
+| FTP-Patator | 14,413 | 91% (AUC 0.99) | 100% (AUC 1.00) | 100% (AUC 1.00) |
+| SSH-Patator | 876 | 10% (AUC 0.46) | 100% (AUC 1.00) | 100% (AUC 1.00) |
+| Web Attack – Brute Force | 14,308 | 100% (AUC 1.00) | 100% (AUC 1.00) | 100% (AUC 1.00) |
+| Web Attack – XSS | 14,308 | 99% (AUC 1.00) | 100% (AUC 1.00) | 100% (AUC 1.00) |
+
+### What this says
+
+- **The port was not the trick.** With the port hidden, AUC stays ~0.97, and against normal traffic of the
+  same service both neural models catch 100% of these attacks.
+- **These attacks are easy on CIC-IDS2017.** Even the tiny byte-pair baseline catches most web attacks when
+  compared within the same service. Good news for "the approach works", but not enough to show an advantage.
+- **Bits vs bytes is not settled.** At a single global 1% threshold the bit model swung from 83% (with port)
+  to 48% (without), while bytes went 75% → 84%. The global threshold mixes very different services and
+  is sensitive to small changes; one run per setting is not enough.
+- Next: several seeds per setting, a per-service threshold, and harder data (other days, DoS, PortScan,
+  Infiltration, Bot), before any claim in the paper.

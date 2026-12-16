@@ -159,6 +159,7 @@ def main():
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--ternario", action="store_true")
     ap.add_argument("--modelos", nargs="+", default=["conexiones", "pares", "byte", "bit_parches"])
+    ap.add_argument("--semillas", type=int, default=1, help="corridas por modelo neuronal (para ver cuánto varía)")
     ap.add_argument("--sin-puerto", action="store_true",
                     help="no mostrarle al modelo el puerto del servicio (para ver si hace trampa con eso)")
     args = ap.parse_args()
@@ -198,82 +199,99 @@ def main():
     print(f"Aprende con {len(entreno):,} ventanas normales. Prueba: {len(prueba_normal):,} normales que no vio "
           f"y {len(prueba_ataque):,} de ataque.\n", flush=True)
 
+    pu_n, pu_a = puerto_v[prueba_normal], puerto_v[prueba_ataque]
+    et_a = etiquetas[prueba_ataque]
     resultados = []
     for tipo in args.modelos:
-        print(f"=== {tipo} ===", flush=True)
-        if tipo == "conexiones":
-            # sin modelo: más conexiones nuevas por paquete = más sospechoso
-            s_n = (nuevas / paquetes)[prueba_normal] + paquetes[prueba_normal] * 1e-3
-            s_a = (nuevas / paquetes)[prueba_ataque] + paquetes[prueba_ataque] * 1e-3
-            params, us = 0, 0.0
-        elif tipo == "pares":
-            m = g1.Pares(p[entreno], largos[entreno])
-            s_n, us = m.sorpresa(p[prueba_normal], largos[prueba_normal])
-            s_a, _ = m.sorpresa(p[prueba_ataque], largos[prueba_ataque])
-            params = 257 * 256
-        else:
-            torch.manual_seed(0)
-            modelo = g1.armar(tipo, largo, args).to(disp)
-            params = sum(x.numel() for x in modelo.parameters())
-            g1.entrenar(tipo, modelo, p[entreno], largos[entreno], args, disp)
-            s_n, us = g1.sorpresa(tipo, modelo, p[prueba_normal], largos[prueba_normal], disp, lote=128)
-            s_a, _ = g1.sorpresa(tipo, modelo, p[prueba_ataque], largos[prueba_ataque], disp, lote=128)
-        det, corte = g1.detecta_con_falsas(s_n, s_a)
-        fila = {"modelo": tipo + ("_ternario" if tipo == "bit_parches" and args.ternario else ""),
-                "parametros": params, "microsegundos_por_ventana": round(us, 1),
-                "auc": round(g1.auc(s_n, s_a), 4), "detecta_con_1pct_falsas": round(det, 4), "por_ataque": {}}
-        et_a = etiquetas[prueba_ataque]
-        pu_n, pu_a = puerto_v[prueba_normal], puerto_v[prueba_ataque]
-        for t in tipos:
-            sel = et_a == t
-            if sel.sum() >= 5:
-                fila["por_ataque"][t] = {"ventanas": int(sel.sum()), "auc": round(g1.auc(s_n, s_a[sel]), 4),
-                                         "detecta_con_1pct_falsas": round(float((s_a[sel] > corte).mean()), 4)}
-                # comparación justa: solo contra ventanas normales del mismo servicio (mismo puerto)
-                puertos_t = np.unique(pu_a[sel])
-                mismo = np.isin(pu_n, puertos_t)
-                if mismo.sum() >= 20:
-                    fila["por_ataque"][t]["normales_mismo_puerto"] = int(mismo.sum())
-                    fila["por_ataque"][t]["auc_mismo_puerto"] = round(g1.auc(s_n[mismo], s_a[sel]), 4)
-                    c_m = np.quantile(s_n[mismo], 0.99)
-                    fila["por_ataque"][t]["detecta_mismo_puerto"] = round(float((s_a[sel] > c_m).mean()), 4)
-        print(f"  AUC {fila['auc']:.3f} | con 1% de falsas alarmas detecta {det:.1%}\n", flush=True)
-        resultados.append(fila)
-        with open(os.path.join(args.salida, "guardia_conexiones.json"), "w", encoding="utf-8") as fh:
-            json.dump({"archivos": [os.path.basename(a) for a in args.archivos], "ventana": args.ventana,
-                       "resultados": resultados}, fh, ensure_ascii=False, indent=2)
+        semillas = range(args.semillas) if tipo in ("byte", "bit_parches") else [0]
+        for semilla in semillas:
+            print(f"=== {tipo} (semilla {semilla}) ===", flush=True)
+            if tipo == "conexiones":
+                # sin modelo: más conexiones nuevas por paquete = más sospechoso
+                s_n = (nuevas / paquetes)[prueba_normal] + paquetes[prueba_normal] * 1e-3
+                s_a = (nuevas / paquetes)[prueba_ataque] + paquetes[prueba_ataque] * 1e-3
+                params, us = 0, 0.0
+            elif tipo == "pares":
+                m = g1.Pares(p[entreno], largos[entreno])
+                s_n, us = m.sorpresa(p[prueba_normal], largos[prueba_normal])
+                s_a, _ = m.sorpresa(p[prueba_ataque], largos[prueba_ataque])
+                params = 257 * 256
+            else:
+                torch.manual_seed(semilla)
+                np.random.seed(semilla)
+                modelo = g1.armar(tipo, largo, args).to(disp)
+                params = sum(x.numel() for x in modelo.parameters())
+                g1.entrenar(tipo, modelo, p[entreno], largos[entreno], args, disp)
+                s_n, us = g1.sorpresa(tipo, modelo, p[prueba_normal], largos[prueba_normal], disp, lote=128)
+                s_a, _ = g1.sorpresa(tipo, modelo, p[prueba_ataque], largos[prueba_ataque], disp, lote=128)
+            det, corte = g1.detecta_con_falsas(s_n, s_a)
+            det_s, falsas_s, alarma_a = detecta_por_servicio(s_n, pu_n, s_a, pu_a)
+            fila = {"modelo": tipo + ("_ternario" if tipo == "bit_parches" and args.ternario else ""),
+                    "semilla": semilla, "parametros": params, "microsegundos_por_ventana": round(us, 1),
+                    "auc": round(g1.auc(s_n, s_a), 4), "detecta_con_1pct_falsas": round(det, 4),
+                    "detecta_limite_por_servicio": round(det_s, 4), "falsas_limite_por_servicio": round(falsas_s, 4),
+                    "por_ataque": {}}
+            for t in tipos:
+                sel = et_a == t
+                if sel.sum() >= 5:
+                    fila["por_ataque"][t] = {"ventanas": int(sel.sum()), "auc": round(g1.auc(s_n, s_a[sel]), 4),
+                                             "detecta_con_1pct_falsas": round(float((s_a[sel] > corte).mean()), 4),
+                                             "detecta_limite_por_servicio": round(float(alarma_a[sel].mean()), 4)}
+            print(f"  AUC {fila['auc']:.3f} | 1% de falsas (un solo límite): detecta {det:.1%} | "
+                  f"límite por servicio: detecta {det_s:.1%} con {falsas_s:.2%} de falsas\n", flush=True)
+            resultados.append(fila)
+            with open(os.path.join(args.salida, "guardia_conexiones.json"), "w", encoding="utf-8") as fh:
+                json.dump({"archivos": [os.path.basename(a) for a in args.archivos], "ventana": args.ventana,
+                           "sin_puerto": args.sin_puerto, "resultados": resultados}, fh, ensure_ascii=False, indent=2)
 
-    filas = ["| Modelo | Parámetros | AUC (1 = perfecto, 0,5 = azar) | Detecta (1% falsas alarmas) |",
-             "|---|---|---|---|"]
-    for r in resultados:
-        filas.append(f"| {r['modelo']} | {r['parametros']:,} | {r['auc']:.3f} | {r['detecta_con_1pct_falsas']:.1%} |")
+    def ms(vals, pct=True):
+        v = np.array(vals, dtype=float)
+        f = (lambda x: f"{x:.1%}") if pct else (lambda x: f"{x:.3f}")
+        return f(v.mean()) if len(v) == 1 else f"{f(v.mean())} ± {f(v.std())}"
+
+    nombres = list(dict.fromkeys(r["modelo"] for r in resultados))
+    de = {n: [r for r in resultados if r["modelo"] == n] for n in nombres}
+    filas = ["| Modelo | Corridas | Parámetros | AUC (1 = perfecto, 0,5 = azar) | Detecta, un solo límite (1% falsas) "
+             "| Detecta, límite por servicio (1% falsas) |", "|---|---|---|---|---|---|"]
+    for n in nombres:
+        rs = de[n]
+        filas.append(f"| {n} | {len(rs)} | {rs[0]['parametros']:,} | {ms([r['auc'] for r in rs], False)} | "
+                     f"{ms([r['detecta_con_1pct_falsas'] for r in rs])} | {ms([r['detecta_limite_por_servicio'] for r in rs])} |")
     ataques = sorted({t for r in resultados for t in r["por_ataque"]})
-    filas2 = ["| Ataque | Ventanas | " + " | ".join(r["modelo"] for r in resultados) + " |",
-              "|---|---|" + "---|" * len(resultados)]
+    filas2 = ["| Ataque | Ventanas | " + " | ".join(nombres) + " |", "|---|---|" + "---|" * len(nombres)]
     for t in ataques:
-        n = next(r["por_ataque"][t]["ventanas"] for r in resultados if t in r["por_ataque"])
-        filas2.append(f"| {t} | {n:,} | " + " | ".join(
-            f"{r['por_ataque'][t]['detecta_con_1pct_falsas']:.0%} (AUC {r['por_ataque'][t]['auc']:.2f})"
-            if t in r["por_ataque"] else "-" for r in resultados) + " |")
-    filas3 = ["| Ataque | Normales del mismo puerto | " + " | ".join(r["modelo"] for r in resultados) + " |",
-              "|---|---|" + "---|" * len(resultados)]
-    for t in ataques:
-        n = next((r["por_ataque"][t].get("normales_mismo_puerto") for r in resultados
-                  if "normales_mismo_puerto" in r["por_ataque"].get(t, {})), None)
-        if n is None:
-            continue
-        filas3.append(f"| {t} | {n:,} | " + " | ".join(
-            f"{r['por_ataque'][t]['detecta_mismo_puerto']:.0%} (AUC {r['por_ataque'][t]['auc_mismo_puerto']:.2f})"
-            if "auc_mismo_puerto" in r["por_ataque"].get(t, {}) else "-" for r in resultados) + " |")
+        n_v = next(r["por_ataque"][t]["ventanas"] for r in resultados if t in r["por_ataque"])
+        celdas = []
+        for n in nombres:
+            rs = [r["por_ataque"][t] for r in de[n] if t in r["por_ataque"]]
+            celdas.append(f"{ms([x['detecta_limite_por_servicio'] for x in rs])} (AUC {ms([x['auc'] for x in rs], False)})"
+                          if rs else "-")
+        filas2.append(f"| {t} | {n_v:,} | " + " | ".join(celdas) + " |")
     md = (f"Ventanas de hasta {args.ventana} paquetes seguidos entre el mismo cliente y servicio. "
           "Aprende solo con tráfico normal. Las IP no se le muestran al modelo. "
-          f"Puerto del servicio visible para el modelo: {'no' if args.sin_puerto else 'sí'}.\n\n" + "\n".join(filas)
-          + "\n\nPor tipo de ataque (detectado con 1% de falsas alarmas):\n\n" + "\n".join(filas2)
-          + "\n\nComparación justa: cada ataque solo contra tráfico normal del MISMO servicio "
-          "(1% de falsas alarmas medido en ese tráfico):\n\n" + "\n".join(filas3) + "\n")
+          f"Puerto del servicio visible para el modelo: {'no' if args.sin_puerto else 'sí'}. "
+          "Con varias corridas: promedio ± desvío.\n\n" + "\n".join(filas)
+          + "\n\nPor tipo de ataque (detectado con límite por servicio, 1% de falsas alarmas):\n\n"
+          + "\n".join(filas2) + "\n")
     with open(os.path.join(args.salida, "guardia_conexiones.md"), "w", encoding="utf-8") as fh:
         fh.write(md)
     print(md)
+
+
+def detecta_por_servicio(s_n, pu_n, s_a, pu_a, falsas=0.01, minimo=200):
+    """Un límite de alarma para cada servicio (puerto), puesto para que dé ~1% de falsas alarmas en su
+    tráfico normal. Servicios con poco tráfico normal usan el límite general.
+    Devuelve (fracción de ataques detectados, falsas alarmas reales, alarma por ventana de ataque)."""
+    general = np.quantile(s_n, 1 - falsas)
+    limite = {}
+    for pu in np.unique(pu_n):
+        m = pu_n == pu
+        if m.sum() >= minimo:
+            limite[int(pu)] = np.quantile(s_n[m], 1 - falsas)
+    lim_n = np.array([limite.get(int(x), general) for x in pu_n])
+    lim_a = np.array([limite.get(int(x), general) for x in pu_a])
+    alarma_a = s_a > lim_a
+    return float(alarma_a.mean()), float((s_n > lim_n).mean()), alarma_a
 
 
 if __name__ == "__main__":
