@@ -210,24 +210,26 @@ def main():
                 # sin modelo: más conexiones nuevas por paquete = más sospechoso
                 s_n = (nuevas / paquetes)[prueba_normal] + paquetes[prueba_normal] * 1e-3
                 s_a = (nuevas / paquetes)[prueba_ataque] + paquetes[prueba_ataque] * 1e-3
-                params, us = 0, 0.0
+                params, us, kb = 0, 0.0, 0.0
             elif tipo == "pares":
                 m = g1.Pares(p[entreno], largos[entreno])
                 s_n, us = m.sorpresa(p[prueba_normal], largos[prueba_normal])
                 s_a, _ = m.sorpresa(p[prueba_ataque], largos[prueba_ataque])
                 params = 257 * 256
+                kb = params * 2 / 1024
             else:
                 torch.manual_seed(semilla)
                 np.random.seed(semilla)
                 modelo = g1.armar(tipo, largo, args).to(disp)
                 params = sum(x.numel() for x in modelo.parameters())
+                kb = tamano_kb(modelo)
                 g1.entrenar(tipo, modelo, p[entreno], largos[entreno], args, disp)
                 s_n, us = g1.sorpresa(tipo, modelo, p[prueba_normal], largos[prueba_normal], disp, lote=128)
                 s_a, _ = g1.sorpresa(tipo, modelo, p[prueba_ataque], largos[prueba_ataque], disp, lote=128)
             det, corte = g1.detecta_con_falsas(s_n, s_a)
             det_s, falsas_s, alarma_a = detecta_por_servicio(s_n, pu_n, s_a, pu_a)
             fila = {"modelo": tipo + ("_ternario" if tipo == "bit_parches" and args.ternario else ""),
-                    "semilla": semilla, "parametros": params, "microsegundos_por_ventana": round(us, 1),
+                    "semilla": semilla, "parametros": params, "kb": round(kb, 1), "microsegundos_por_ventana": round(us, 1),
                     "auc": round(g1.auc(s_n, s_a), 4), "detecta_con_1pct_falsas": round(det, 4),
                     "detecta_limite_por_servicio": round(det_s, 4), "falsas_limite_por_servicio": round(falsas_s, 4),
                     "por_ataque": {}}
@@ -251,11 +253,11 @@ def main():
 
     nombres = list(dict.fromkeys(r["modelo"] for r in resultados))
     de = {n: [r for r in resultados if r["modelo"] == n] for n in nombres}
-    filas = ["| Modelo | Corridas | Parámetros | AUC (1 = perfecto, 0,5 = azar) | Detecta, un solo límite (1% falsas) "
-             "| Detecta, límite por servicio (1% falsas) |", "|---|---|---|---|---|---|"]
+    filas = ["| Modelo | Corridas | Parámetros | Tamaño (KB) | AUC (1 = perfecto, 0,5 = azar) | Detecta, un solo límite (1% falsas) "
+             "| Detecta, límite por servicio (1% falsas) |", "|---|---|---|---|---|---|---|"]
     for n in nombres:
         rs = de[n]
-        filas.append(f"| {n} | {len(rs)} | {rs[0]['parametros']:,} | {ms([r['auc'] for r in rs], False)} | "
+        filas.append(f"| {n} | {len(rs)} | {rs[0]['parametros']:,} | {rs[0]['kb']:,.0f} | {ms([r['auc'] for r in rs], False)} | "
                      f"{ms([r['detecta_con_1pct_falsas'] for r in rs])} | {ms([r['detecta_limite_por_servicio'] for r in rs])} |")
     ataques = sorted({t for r in resultados for t in r["por_ataque"]})
     filas2 = ["| Ataque | Ventanas | " + " | ".join(nombres) + " |", "|---|---|" + "---|" * len(nombres)]
@@ -276,6 +278,19 @@ def main():
     with open(os.path.join(args.salida, "guardia_conexiones.md"), "w", encoding="utf-8") as fh:
         fh.write(md)
     print(md)
+
+
+def tamano_kb(modelo):
+    """Cuánto ocupa el modelo para usarlo: pesos ternarios a 2 bits, el resto a 16 bits (media precisión)."""
+    import experimento
+    bits, vistos = 0, set()
+    for m in modelo.modules():
+        if isinstance(m, experimento.Lineal) and m.ternario:
+            for nombre, x in m.named_parameters(recurse=False):
+                vistos.add(id(x))
+                bits += x.numel() * (2 if nombre == "weight" or x.dim() == 2 else 16)
+    bits += sum(x.numel() * 16 for x in modelo.parameters() if id(x) not in vistos)
+    return bits / 8 / 1024
 
 
 def detecta_por_servicio(s_n, pu_n, s_a, pu_a, falsas=0.01, minimo=200):
