@@ -159,6 +159,8 @@ def main():
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--ternario", action="store_true")
     ap.add_argument("--modelos", nargs="+", default=["conexiones", "pares", "byte", "bit_parches"])
+    ap.add_argument("--sin-puerto", action="store_true",
+                    help="no mostrarle al modelo el puerto del servicio (para ver si hace trampa con eso)")
     args = ap.parse_args()
     os.makedirs(args.salida, exist_ok=True)
     disp = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -172,6 +174,9 @@ def main():
     p, largos, frac, etiquetas = np.concatenate(V), np.concatenate(L), np.concatenate(FR), np.concatenate(ET)
     grupos, nuevas, paquetes = np.concatenate(GR), np.concatenate(NU), np.concatenate(PQ)
     largo = p.shape[1]
+    puerto_v = p[:, 0].astype(np.int64) * 256 + p[:, 1]
+    if args.sin_puerto:
+        p[:, :2] = 0
 
     es_ataque = frac >= 0.5
     grupos_con_ataque = np.unique(grupos[frac > 0])
@@ -218,11 +223,20 @@ def main():
                 "parametros": params, "microsegundos_por_ventana": round(us, 1),
                 "auc": round(g1.auc(s_n, s_a), 4), "detecta_con_1pct_falsas": round(det, 4), "por_ataque": {}}
         et_a = etiquetas[prueba_ataque]
+        pu_n, pu_a = puerto_v[prueba_normal], puerto_v[prueba_ataque]
         for t in tipos:
             sel = et_a == t
             if sel.sum() >= 5:
                 fila["por_ataque"][t] = {"ventanas": int(sel.sum()), "auc": round(g1.auc(s_n, s_a[sel]), 4),
                                          "detecta_con_1pct_falsas": round(float((s_a[sel] > corte).mean()), 4)}
+                # comparación justa: solo contra ventanas normales del mismo servicio (mismo puerto)
+                puertos_t = np.unique(pu_a[sel])
+                mismo = np.isin(pu_n, puertos_t)
+                if mismo.sum() >= 20:
+                    fila["por_ataque"][t]["normales_mismo_puerto"] = int(mismo.sum())
+                    fila["por_ataque"][t]["auc_mismo_puerto"] = round(g1.auc(s_n[mismo], s_a[sel]), 4)
+                    c_m = np.quantile(s_n[mismo], 0.99)
+                    fila["por_ataque"][t]["detecta_mismo_puerto"] = round(float((s_a[sel] > c_m).mean()), 4)
         print(f"  AUC {fila['auc']:.3f} | con 1% de falsas alarmas detecta {det:.1%}\n", flush=True)
         resultados.append(fila)
         with open(os.path.join(args.salida, "guardia_conexiones.json"), "w", encoding="utf-8") as fh:
@@ -241,9 +255,22 @@ def main():
         filas2.append(f"| {t} | {n:,} | " + " | ".join(
             f"{r['por_ataque'][t]['detecta_con_1pct_falsas']:.0%} (AUC {r['por_ataque'][t]['auc']:.2f})"
             if t in r["por_ataque"] else "-" for r in resultados) + " |")
+    filas3 = ["| Ataque | Normales del mismo puerto | " + " | ".join(r["modelo"] for r in resultados) + " |",
+              "|---|---|" + "---|" * len(resultados)]
+    for t in ataques:
+        n = next((r["por_ataque"][t].get("normales_mismo_puerto") for r in resultados
+                  if "normales_mismo_puerto" in r["por_ataque"].get(t, {})), None)
+        if n is None:
+            continue
+        filas3.append(f"| {t} | {n:,} | " + " | ".join(
+            f"{r['por_ataque'][t]['detecta_mismo_puerto']:.0%} (AUC {r['por_ataque'][t]['auc_mismo_puerto']:.2f})"
+            if "auc_mismo_puerto" in r["por_ataque"].get(t, {}) else "-" for r in resultados) + " |")
     md = (f"Ventanas de hasta {args.ventana} paquetes seguidos entre el mismo cliente y servicio. "
-          "Aprende solo con tráfico normal. Las IP no se le muestran al modelo.\n\n" + "\n".join(filas)
-          + "\n\nPor tipo de ataque (detectado con 1% de falsas alarmas):\n\n" + "\n".join(filas2) + "\n")
+          "Aprende solo con tráfico normal. Las IP no se le muestran al modelo. "
+          f"Puerto del servicio visible para el modelo: {'no' if args.sin_puerto else 'sí'}.\n\n" + "\n".join(filas)
+          + "\n\nPor tipo de ataque (detectado con 1% de falsas alarmas):\n\n" + "\n".join(filas2)
+          + "\n\nComparación justa: cada ataque solo contra tráfico normal del MISMO servicio "
+          "(1% de falsas alarmas medido en ese tráfico):\n\n" + "\n".join(filas3) + "\n")
     with open(os.path.join(args.salida, "guardia_conexiones.md"), "w", encoding="utf-8") as fh:
         fh.write(md)
     print(md)
