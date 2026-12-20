@@ -27,7 +27,7 @@ A two-level transformer (a global model over bytes and a local model over the 8 
 With ternary weights ($\{-1,0,+1\}$, BitNet b1.58 style) the model occupies about 330\,KB.
 On CIC-IDS2017 it reaches AUC $0.991\pm0.002$ and detects $95.4\%\pm3.0\%$ of attack windows at about 1\% false alarms on a set dominated by DoS/DDoS and port scans, where a byte-level model of the same size detects $59.6\%$.
 On UNSW-NB15 all neural variants perform similarly (AUC 0.97--0.99, 80--86\% detection), so the bit-level advantage over bytes is dataset-dependent.
-We export the ternary model to a dependency-free C program that reproduces the PyTorch scores to within $4\cdot10^{-6}$ bits/byte, uses 12\,MB of RAM and processes about 214 packets/s per CPU core.
+We export the ternary model to a dependency-free C program that reproduces the PyTorch scores to within $4\cdot10^{-6}$ bits/byte, uses 12\,MB of RAM and processes about 214 packets/s per CPU core; a 6$\times$ smaller ternary model (129\,KB, 7.4\,MB of RAM) reaches 944 packets/s per core with AUC 0.988 on the same attacks.
 We report negative results and limitations (per-packet scoring fails; infiltration, backdoor and fuzzing attacks remain hard; throughput is not yet enough for busy links), and release all code.
 \end{abstract}
 
@@ -131,7 +131,7 @@ The anomaly score of a window is its mean negative log-likelihood in bits per by
 A window is labelled as attack if at least half of its packets are attack packets.
 We report AUC, and the fraction of attack windows detected at a 1\% false-alarm rate in two ways:
 (i) one global threshold, set at the 99th percentile of the scores of test normal windows; and
-(ii) one threshold per service port, set at the 99th percentile of that port's test normal windows (ports with fewer than 200 normal windows use the global threshold).
+(ii) one threshold per service port, set at the 99th percentile of that port's test normal windows (ports with fewer than 200 normal windows use the global threshold). Because of this fallback, the realized overall false-alarm rate of per-service thresholds can exceed 1\%; where we measured it, it was 1.7--1.9\%.
 Thresholds use only normal windows, never attack labels; note that they are calibrated on the held-out normal test windows themselves (Section~\ref{sec:limits}).
 Neural models are run with 3 seeds and we report mean $\pm$ standard deviation.
 
@@ -139,7 +139,7 @@ Neural models are run with 3 seeds and we report mean $\pm$ standard deviation.
 \label{sec:setup}
 We use the packet-level versions of two public datasets distributed by the \texttt{nids-datasets} package (``Packet-Bytes'' subset) \citep{pahalavan_nidsdatasets}, which provide per-packet metadata, attack labels and the first payload bytes.
 \begin{itemize}
-\item \textbf{CIC-IDS2017} \citep{sharafaldin2018cicids2017}. Set A (files 6, 13, 16): brute force and web attacks; 300{,}397 windows, of which 4{,}246 attack windows. Set B (files 10, 14, 17): DoS/DDoS, port scan and infiltration; \pend{window counts from the log}.
+\item \textbf{CIC-IDS2017} \citep{sharafaldin2018cicids2017}. Set A (files 6, 13, 16): brute force and web attacks; 300{,}397 windows, of which 4{,}246 attack windows. Set B (files 10, 14, 17): DoS/DDoS, port scan and infiltration; 97{,}962 attack windows; models train on 115{,}533 clean normal windows and are tested on 49{,}942 normal windows from unseen conversations.
 \item \textbf{UNSW-NB15} \citep{moustafa2015unswnb15}. The two files with the most attacks (files 12 and 17), first 8\,M packets of each: 539{,}606 windows, 514{,}622 clean normal and 22{,}388 attack windows across nine attack families.
 \end{itemize}
 Everything ran on Kaggle notebooks (2$\times$ NVIDIA T4 for training; CPU for the C measurements).
@@ -273,17 +273,40 @@ A first, naive version ran at only 21 packets/s; decoding each ternary row once 
 At about 214 packets/s per core, the detector is fast enough for a small, quiet network but not for busy links, which move thousands of packets per second.
 On a general-purpose CPU the ternary model is not faster than the float one: its advantage today is size; the speed advantage of multiplication-free ternary arithmetic needs hardware built for it.
 
-\pend{results of smaller models (width 64 and 32): detection vs.\ speed trade-off, from the Kaggle run in progress.}
+\subsection{Smaller models}
+To trade accuracy for speed we trained two smaller ternary models on CIC-IDS2017 set B, in a separate run (2 seeds each; the reference model has 1 seed in this run): \emph{small} (global width 64, 2 blocks; local width 32) and \emph{mini} (global width 32, 2 blocks; local width 16).
+All three C programs again match PyTorch to within $2\cdot10^{-6}$ bits/byte.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrcccrr}
+\toprule
+Model & Params & File & AUC & Det.\ (global) & Det.\ (per service) & RAM & Packets/s \\
+\midrule
+reference & 1{,}007{,}808 & 427\,KB & 0.993 & 98.0\% & 98.0\% & 12.2\,MB & 229 \\
+small & 165{,}472 & 129\,KB & $0.988\pm0.001$ & $77.8\pm6.7\%$ & $88.7\pm0.6\%$ & 7.4\,MB & 944 \\
+mini & 47{,}408 & 56\,KB & $0.942\pm0.025$ & $29.6\pm18.0\%$ & $81.2\pm1.8\%$ & 5.1\,MB & 2{,}159 \\
+\bottomrule
+\end{tabular}
+\caption{Smaller ternary models on CIC-IDS2017 set B. Speed is for one core of an Intel Xeon @ 2.0\,GHz. In this run the per-service thresholds gave realized false-alarm rates of 1.7--1.9\%.}
+\label{tab:small}
+\end{table}
+
+The small model (Table~\ref{tab:small}) is about 4$\times$ faster (944 packets/s per core) with a 129\,KB file and 7.4\,MB of RAM, and keeps almost the same AUC (0.988 vs.\ 0.993); it still detects DoS and DDoS at 98--100\%, but its port-scan detection drops from 99\% to $30\pm4\%$.
+The mini model is faster still but loses accuracy and is unstable across seeds.
+Running the small model on four cores would plausibly exceed 3{,}000 packets/s, which is enough for a home or small-office network; we have not measured this.
 
 \section{Limitations}
 \label{sec:limits}
 \begin{itemize}
 \item \textbf{Lab datasets.} CIC-IDS2017 and UNSW-NB15 are lab captures with known labelling and artifact issues \citep{engelen2021troubleshooting,arp2022dos}; results on real networks will likely be lower. We have not yet run a field pilot.
+\item \textbf{False-alarm rate.} Per-service thresholds target 1\% per service, but the realized overall rate was 1.7--1.9\% where measured (Table~\ref{tab:small}); global-threshold numbers are at exactly 1\%. At network scale even 1\% of windows is many alerts.
 \item \textbf{Threshold calibration.} Thresholds are set on the held-out normal test windows (no attack labels), which is optimistic compared with calibrating on a separate period of traffic.
 \item \textbf{Window labels.} A window counts as attack if at least half of its packets are attack packets; windows with some but fewer than half attack packets are excluded both from the normal and from the attack test sets.
 \item \textbf{Hard attacks.} Infiltration (CIC-IDS2017), backdoor, fuzzers and shellcode (UNSW-NB15), and bot traffic remain largely undetected.
 \item \textbf{Variance.} Global-threshold detection varies strongly between seeds; per-service thresholds are more stable. Three seeds is a small sample.
-\item \textbf{Throughput.} The C detector processes about 214 packets/s per core; real-time use on busy links needs a smaller model, sampling, or dedicated hardware.
+\item \textbf{Throughput.} The C detector processes about 214 packets/s per core (944 with the small model); busy links need more cores, sampling, or dedicated hardware.
 \item \textbf{Content only.} The encoding uses payload length, direction, new-connection flags and the first 8 payload bytes, but no timing; rate-based attacks may be missed when their packets look normal.
 \end{itemize}
 
