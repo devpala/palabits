@@ -19,3 +19,19 @@ Corrida en Kaggle (2026-12-20), script `guardia/c/correr_c_kaggle.sh`. Se entren
 - Decodificar los pesos una sola vez al cargar y usar cuentas que el procesador vectoriza.
 - Usar varios núcleos (cada ventana es independiente).
 - Si no alcanza: modelo más chico, o analizar solo los primeros paquetes de cada conexión.
+
+## Versión acelerada (misma fecha)
+
+Mismos modelos entrenados (salida de la corrida anterior, sin reentrenar), `gcc -O3 -march=native -ffast-math`, Intel Xeon 2,2 GHz. Cambios: los pesos ternarios se decodifican una vez por fila y por lote; el modelo chico procesa todos los bytes de la ventana juntos.
+
+| | Ternario | Normal (float32) |
+|---|---|---|
+| Archivo del modelo | 427 KB | 3.937 KB |
+| RAM total del proceso (pico) | 12 MB | 15,6 MB |
+| Diferencia máxima con PyTorch | 0,000004 bits/byte | 0,000002 bits/byte |
+| Velocidad, 1 núcleo | 7,3 ventanas/s ≈ **214 paquetes/s** | 7,4 ventanas/s ≈ 218 paquetes/s |
+| Velocidad, máquina entera (4 hilos, 2 núcleos físicos) | 15,4 ventanas/s ≈ **450 paquetes/s** | — |
+
+**Lectura honesta:** 10 veces más rápido que la primera versión y sigue siendo exacto. Alcanza para una red chica tranquila, pero **no** para una red cargada (miles de paquetes por segundo). En una computadora común el ternario no corre más rápido que el normal: su ventaja hoy es el tamaño (9 veces menos archivo); la ventaja de velocidad de "solo sumar" aparece en hardware hecho para eso (FPGA, chips a medida), no en un procesador común.
+
+Próximo: modelo más chico y/o mirar solo los primeros paquetes de cada conexión.
