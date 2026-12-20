@@ -158,6 +158,8 @@ def main():
     ap.add_argument("--dim-local", type=int, default=64)
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--ternario", action="store_true")
+    ap.add_argument("--guardar-modelo", default=None,
+                    help="carpeta donde guardar el primer bit_parches entrenado + ventanas de prueba (para el detector en C)")
     ap.add_argument("--modelos", nargs="+", default=["conexiones", "pares", "byte", "bit_parches"])
     ap.add_argument("--semillas", type=int, default=1, help="corridas por modelo neuronal (para ver cuánto varía)")
     ap.add_argument("--sin-puerto", action="store_true",
@@ -226,6 +228,17 @@ def main():
                 g1.entrenar(tipo, modelo, p[entreno], largos[entreno], args, disp)
                 s_n, us = g1.sorpresa(tipo, modelo, p[prueba_normal], largos[prueba_normal], disp, lote=128)
                 s_a, _ = g1.sorpresa(tipo, modelo, p[prueba_ataque], largos[prueba_ataque], disp, lote=128)
+                if args.guardar_modelo and tipo == "bit_parches" and semilla == 0:
+                    os.makedirs(args.guardar_modelo, exist_ok=True)
+                    torch.save({"estado": modelo.state_dict(), "args": vars(args), "largo": largo},
+                               os.path.join(args.guardar_modelo, "modelo.pt"))
+                    i_n = rng.permutation(len(prueba_normal))[:200]
+                    i_a = rng.permutation(len(prueba_ataque))[:200]
+                    np.savez(os.path.join(args.guardar_modelo, "ventanas.npz"),
+                             p=np.concatenate([p[prueba_normal[i_n]], p[prueba_ataque[i_a]]]),
+                             largos=np.concatenate([largos[prueba_normal[i_n]], largos[prueba_ataque[i_a]]]),
+                             sorpresa=np.concatenate([s_n[i_n], s_a[i_a]]),
+                             ataque=np.r_[np.zeros(len(i_n)), np.ones(len(i_a))])
             det, corte = g1.detecta_con_falsas(s_n, s_a)
             det_s, falsas_s, alarma_a = detecta_por_servicio(s_n, pu_n, s_a, pu_a)
             fila = {"modelo": tipo + ("_ternario" if tipo == "bit_parches" and args.ternario else ""),
