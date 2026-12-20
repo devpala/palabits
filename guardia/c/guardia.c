@@ -51,7 +51,7 @@ static Bloque bloque(int d) {
 
 /* y[T][filas] = x[T][cols] · Wᵀ. Pesos ternarios: cada fila se decodifica una vez a -1/0/+1
  * y para cada token solo se suman o restan entradas; la escala se aplica al final. */
-static int8_t *fila_buf;
+static float *fila_buf;
 static void aplicar(const Lin *l, const float *x, float *y, int T) {
     for (int o = 0; o < l->filas; o++) {
         if (l->ternario) {
@@ -59,13 +59,12 @@ static void aplicar(const Lin *l, const float *x, float *y, int T) {
             for (int i = 0; i < l->cols; i++) {
                 size_t k = base + i;
                 int c = (l->cod[k >> 2] >> ((k & 3) * 2)) & 3;
-                fila_buf[i] = c == 1 ? 1 : (c == 2 ? -1 : 0);
+                fila_buf[i] = (float)(c == 1) - (float)(c == 2);
             }
             for (int t = 0; t < T; t++) {
                 const float *xt = x + (size_t)t * l->cols;
                 float acc = 0;
-                for (int i = 0; i < l->cols; i++)
-                    acc += fila_buf[i] > 0 ? xt[i] : (fila_buf[i] < 0 ? -xt[i] : 0.f);
+                for (int i = 0; i < l->cols; i++) acc += xt[i] * fila_buf[i];
                 y[(size_t)t * l->filas + o] = acc * l->escala;
             }
         } else {
@@ -95,7 +94,8 @@ static void norma(const LN *l, const float *x, float *y, int T, int d) {
 /* buffers de trabajo (se piden una vez, para el peor caso) */
 static float *h, *qkv, *att, *tmp, *grande, *pesos_att;
 
-static void correr_bloque(const Bloque *b, float *x, int T, int d, int cab) {
+/* `grupo`: cada `grupo` tokens seguidos forman una secuencia aparte (atención causal dentro de ella) */
+static void correr_bloque(const Bloque *b, float *x, int T, int d, int cab, int grupo) {
     int dh = d / cab;
     float esc = 1.f / sqrtf((float)dh);
     norma(&b->ln1, x, h, T, d);
@@ -103,18 +103,19 @@ static void correr_bloque(const Bloque *b, float *x, int T, int d, int cab) {
     for (int c = 0; c < cab; c++)
         for (int t = 0; t < T; t++) {
             const float *q = qkv + (size_t)t * 3 * d + c * dh;
+            int s0 = (t / grupo) * grupo;
             float mx = -1e30f;
-            for (int s = 0; s <= t; s++) {
+            for (int s = s0; s <= t; s++) {
                 const float *k = qkv + (size_t)s * 3 * d + d + c * dh;
                 float a = 0;
                 for (int i = 0; i < dh; i++) a += q[i] * k[i];
                 a *= esc; pesos_att[s] = a; if (a > mx) mx = a;
             }
             float suma = 0;
-            for (int s = 0; s <= t; s++) { pesos_att[s] = expf(pesos_att[s] - mx); suma += pesos_att[s]; }
+            for (int s = s0; s <= t; s++) { pesos_att[s] = expf(pesos_att[s] - mx); suma += pesos_att[s]; }
             float *o = att + (size_t)t * d + c * dh;
             for (int i = 0; i < dh; i++) o[i] = 0;
-            for (int s = 0; s <= t; s++) {
+            for (int s = s0; s <= t; s++) {
                 const float *v = qkv + (size_t)s * 3 * d + 2 * d + c * dh;
                 float p = pesos_att[s] / suma;
                 for (int i = 0; i < dh; i++) o[i] += p * v[i];
@@ -146,29 +147,33 @@ static double sorpresa(const uint8_t *ventana, int L) {
     for (int j = 0; j < D; j++) xg[j] = inicio[j];
     memcpy(xg + D, parches, sizeof(float) * (size_t)(T - 1) * D);
     for (int k = 0; k < T; k++) for (int j = 0; j < D; j++) xg[(size_t)k * D + j] += pos_global[(size_t)k * D + j];
-    for (int c = 0; c < CAPAS; c++) correr_bloque(&bg[c], xg, T, D, CAB);
+    for (int c = 0; c < CAPAS; c++) correr_bloque(&bg[c], xg, T, D, CAB, T);
     norma(&ln_g, xg, h, T, D);
     aplicar(&a_local, h, ctx, T);
 
-    double total = 0;
-    for (int k = 0; k < T; k++) {
-        int bits[16];
-        for (int p = 0; p < P; p++) bits[p] = (ventana[k] >> (7 - p)) & 1;
-        for (int r = 0; r < P; r++)
-            for (int j = 0; j < DL; j++) {
-                float e = r == 0 ? inicio_local[j] : emb_bit[bits[r - 1] * DL + j];
-                xl[r * DL + j] = e + pos_local[r * DL + j] + ctx[(size_t)k * DL + j];
-            }
-        for (int c = 0; c < CAPAS_L; c++) correr_bloque(&bl[c], xl, P, DL, CAB_L);
-        norma(&ln_l, xl, h, P, DL);
+    /* modelo chico: todos los parches juntos, cada uno como una secuencia aparte de P tokens */
+    for (int k = 0; k < T; k++)
         for (int r = 0; r < P; r++) {
+            float *xr = xl + ((size_t)k * P + r) * DL;
+            int previo = r == 0 ? 0 : (ventana[k] >> (8 - r)) & 1;
+            for (int j = 0; j < DL; j++) {
+                float e = r == 0 ? inicio_local[j] : emb_bit[previo * DL + j];
+                xr[j] = e + pos_local[r * DL + j] + ctx[(size_t)k * DL + j];
+            }
+        }
+    for (int c = 0; c < CAPAS_L; c++) correr_bloque(&bl[c], xl, T * P, DL, CAB_L, P);
+    norma(&ln_l, xl, h, T * P, DL);
+    double total = 0;
+    for (int k = 0; k < T; k++)
+        for (int r = 0; r < P; r++) {
+            const float *hr = h + ((size_t)k * P + r) * DL;
+            int bit = (ventana[k] >> (7 - r)) & 1;
             float l0 = 0, l1 = 0;
-            for (int j = 0; j < DL; j++) { l0 += h[r * DL + j] * salida[j]; l1 += h[r * DL + j] * salida[DL + j]; }
+            for (int j = 0; j < DL; j++) { l0 += hr[j] * salida[j]; l1 += hr[j] * salida[DL + j]; }
             float mx = l0 > l1 ? l0 : l1;
             double lse = mx + log(exp(l0 - mx) + exp(l1 - mx));
-            total += lse - (bits[r] ? l1 : l0);
+            total += lse - (bit ? l1 : l0);
         }
-    }
     return total / L / log(2.0);
 }
 
@@ -190,13 +195,13 @@ int main(int argc, char **argv) {
     ln_l = ln(DL); salida = vec(2 * DL);
     fclose(fm);
 
-    int Tm = K > P ? K : P, dm = D > DL ? D : DL;
-    fila_buf = pedir(4 * dm > P * DL ? 4 * dm : P * DL);
-    h = pedir(sizeof(float) * Tm * dm); qkv = pedir(sizeof(float) * Tm * 3 * dm);
-    att = pedir(sizeof(float) * Tm * dm); tmp = pedir(sizeof(float) * Tm * dm);
-    grande = pedir(sizeof(float) * Tm * 4 * dm); pesos_att = pedir(sizeof(float) * Tm);
+    size_t td = (size_t)K * D > (size_t)K * P * DL ? (size_t)K * D : (size_t)K * P * DL;  /* tokens x ancho */
+    fila_buf = pedir(sizeof(float) * (4 * D > P * DL ? 4 * D : P * DL));
+    h = pedir(sizeof(float) * td); qkv = pedir(sizeof(float) * td * 3);
+    att = pedir(sizeof(float) * td); tmp = pedir(sizeof(float) * td);
+    grande = pedir(sizeof(float) * td * 4); pesos_att = pedir(sizeof(float) * (size_t)K * P);
     xg = pedir(sizeof(float) * K * D); parche_in = pedir(sizeof(float) * K * P * DL);
-    parches = pedir(sizeof(float) * K * D); ctx = pedir(sizeof(float) * K * DL); xl = pedir(sizeof(float) * P * DL);
+    parches = pedir(sizeof(float) * K * D); ctx = pedir(sizeof(float) * K * DL); xl = pedir(sizeof(float) * td);
 
     FILE *fv = fopen(argv[2], "rb"); if (!fv) { perror(argv[2]); return 1; }
     int32_t n, largo;
@@ -227,8 +232,11 @@ int main(int argc, char **argv) {
     printf("%d ventanas en %.2f s, 1 hilo: %.1f ventanas/s, ~%.0f paquetes/s\n", n, seg, n / seg, paquetes / seg);
     if (esperado) printf("diferencia máxima con PyTorch: %.6f bits/byte\n", max_dif);
     FILE *st = fopen("/proc/self/status", "r");
-    if (st) { char lin_[256]; while (fgets(lin_, sizeof lin_, st))
-        if (!strncmp(lin_, "VmHWM", 5)) printf("memoria máxima del proceso (RAM total usada): %s", lin_ + 6);
-        fclose(st); }
+    if (st) {
+        char lin_[256];
+        while (fgets(lin_, sizeof lin_, st))
+            if (!strncmp(lin_, "VmHWM", 5)) printf("memoria máxima del proceso (RAM total usada): %s", lin_ + 6);
+        fclose(st);
+    }
     return 0;
 }
