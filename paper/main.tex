@@ -1,0 +1,302 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{natbib}
+
+\newcommand{\pend}[1]{\textcolor{red}{[PENDING: #1]}}
+
+\title{Reading Packets Bit by Bit:\\
+A Ternary Bit-Level Language Model for Unsupervised\\
+Network Anomaly Detection on Small Hardware}
+\author{Rub\'en Palavecino\\ Independent researcher\\ \pend{contact e-mail}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study whether a small autoregressive model that predicts raw packet content one \emph{bit} at a time can serve as an unsupervised network anomaly detector, and whether it can be made small enough for cheap hardware.
+Windows of up to 32 consecutive packets of the same client--service conversation are encoded as bytes (direction, payload length and the first 8 payload bytes of each packet).
+A two-level transformer (a global model over bytes and a local model over the 8 bits of each byte) is trained only on normal traffic, and the anomaly score is its surprise in bits per byte.
+With ternary weights ($\{-1,0,+1\}$, BitNet b1.58 style) the model occupies about 330\,KB.
+On CIC-IDS2017 it reaches AUC $0.991\pm0.002$ and detects $95.4\%\pm3.0\%$ of attack windows at about 1\% false alarms on a set dominated by DoS/DDoS and port scans, where a byte-level model of the same size detects $59.6\%$.
+On UNSW-NB15 all neural variants perform similarly (AUC 0.97--0.99, 80--86\% detection), so the bit-level advantage over bytes is dataset-dependent.
+We export the ternary model to a dependency-free C program that reproduces the PyTorch scores to within $4\cdot10^{-6}$ bits/byte, uses 12\,MB of RAM and processes about 214 packets/s per CPU core.
+We report negative results and limitations (per-packet scoring fails; infiltration, backdoor and fuzzing attacks remain hard; throughput is not yet enough for busy links), and release all code.
+\end{abstract}
+
+\section{Introduction}
+
+Signature-based intrusion detection misses what it has not seen, and many learned detectors rely on hand-made flow features that discard packet content.
+An alternative is to learn what normal traffic looks like and flag what surprises the model.
+Language models are natural surprise meters: the negative log-likelihood of an input under a model trained on normal data is a direct anomaly score.
+
+Most learned traffic models read packets as bytes or tokens.
+We ask a narrower question: what happens if a small model reads packets as \emph{bits}, as the hardware does?
+Bits avoid any assumption that fields are byte-aligned, and a bit-level model has a tiny output (two classes), which pairs well with very low-precision weights.
+Our goal is practical: a detector that is honest about its accuracy and small enough to run on a router-class device.
+
+\paragraph{Contributions.}
+\begin{itemize}
+\item A conversation-window encoding of packets and a two-level (byte/bit) autoregressive transformer, trained only on normal traffic, whose surprise is used as an anomaly score (Section~\ref{sec:method}).
+\item An evaluation on two public datasets (CIC-IDS2017 and UNSW-NB15) with three seeds per model, a byte-level and a byte-pair baseline, and per-attack results, including where the method fails (Section~\ref{sec:results}).
+\item Evidence that ternary weights cost little or no detection while shrinking the model about 6$\times$ (330\,KB), and a plain-C implementation that matches PyTorch and runs in 12\,MB of RAM (Section~\ref{sec:c}).
+\item A frank list of negative results and limitations (Section~\ref{sec:limits}).
+\end{itemize}
+
+To our knowledge, this is the first network anomaly detector that models raw packet content autoregressively \emph{at the bit level}, using a MEGABYTE-style byte/bit hierarchy trained only on benign traffic and scoring windows by their surprise in bits per byte.
+We are also not aware of prior work that uses ternary (BitNet b1.58-style) weights for packet-level anomaly detection, or that exports such a model to a dependency-free C program.
+The individual ingredients are not new (Section~\ref{sec:related}); the contribution is their combination and an honest measurement of what it buys.
+
+\section{Related work}
+\label{sec:related}
+\paragraph{Modelling normal content.}
+Learning the distribution of normal payloads and flagging deviations goes back at least to PAYL \citep{wang2004payl}, which models byte frequencies per port and length, and Anagram \citep{wang2006anagram}, which stores high-order $n$-grams of normal payloads.
+Kitsune \citep{mirsky2018kitsune} is an online ensemble of autoencoders over statistical packet features, trained on benign traffic and small enough for a Raspberry Pi.
+Our score follows the same idea, but the model is a learned autoregressive predictor over packet bits.
+
+\paragraph{Language models on network traffic.}
+Pretrained traffic transformers such as ET-BERT \citep{lin2022etbert}, YaTC \citep{zhao2023yatc}, TrafficFormer \citep{zhou2025trafficformer} and netFound \citep{beltiukov2023netfound} learn representations of bytes or 16-bit tokens and are mostly used for supervised classification; NetGPT \citep{meng2023netgpt} is a generative model over hex-encoded traffic.
+Closer to us, several works use the surprise of a sequence model trained on benign traffic as an anomaly score:
+NIDS-GPT \citep{huang2024nidsgpt} treats each number of a packet as a token of a GPT-2-style model;
+PLM-NIDS \citep{sharma2026plmnids} computes the perplexity of an RWKV model over flow metadata tokens, without payload;
+PLUME \citep{pradhan2026plume} uses per-token loss of a protocol-aware model of 802.11 traces;
+BiPred \citep{lian2026bipred} predicts one half of a traffic sample from the other with a Mamba model trained only on normal traffic;
+and \citet{prabowo2026unclean} use the next-byte prediction error of an LSTM over payloads.
+LLMcap \citep{tulczyjew2024llmcap} applies masked language modelling to packet captures for failure detection.
+These models work on bytes, numbers or protocol fields. The only bit-level predictor for intrusion detection we found is that of \citet{pawelec2018can}, which predicts the data bits of CAN bus messages in vehicles rather than IP packets.
+
+\paragraph{Bit-level packet representations.}
+nPrint \citep{holland2021nprint} encodes each header bit of a packet as a feature in $\{-1,0,1\}$ ($-1$ for absent headers), optionally with payload bytes, and trains supervised classifiers with AutoML, including on CIC-IDS2017.
+It is a representation for supervised learning; we instead \emph{predict} the bits autoregressively, without labels.
+
+\paragraph{Byte and patch language models.}
+MEGABYTE \citep{yu2023megabyte} splits sequences into patches handled by a global and a local transformer; the Byte Latent Transformer \citep{pagnoni2024blt} uses dynamic, entropy-based patches. We use the MEGABYTE scheme with bytes as patches of 8 bits.
+
+\paragraph{Low-precision intrusion detection.}
+Binarized neural networks have been used for intrusion detection on FPGAs \citep{vreca2021bnnids} and inside network interface cards \citep{siracusano2022n3ic}, as supervised classifiers over flow or header features.
+BitNet b1.58 \citep{ma2024bitnet158} showed that language models with ternary weights can match full-precision ones; we apply its quantization to a small anomaly-detection model.
+
+\paragraph{Datasets.}
+CIC-IDS2017 has documented labelling and feature-extraction problems \citep{engelen2021troubleshooting}, and \citet{arp2022dos} list pitfalls of machine learning in security (sampling bias, label noise, data snooping, spurious correlations) that apply to our setting; we return to them in Section~\ref{sec:limits}.
+
+\section{Method}
+\label{sec:method}
+
+\subsection{Conversation windows}
+Packets are grouped by (client address, server address, service port, protocol), where the service port is the smaller of the two ports and the client is the other end.
+Within each group, packets are ordered by their packet id and cut into consecutive windows of up to $W=32$ packets.
+Addresses are used only for grouping; the model never sees them.
+
+Each window is a byte string: a 3-byte header (service port, 2 bytes; protocol, 1 byte) followed by 11 bytes per packet:
+one byte encoding direction (client$\to$server or back) and whether the packet starts a new connection (flow),
+two bytes of payload length (capped at 65\,535),
+and the first 8 bytes of the payload (zero-padded).
+A full window is therefore $3+32\cdot 11=355$ bytes; shorter windows are scored only over their real length.
+
+\subsection{Model}
+The model follows the two-scale idea of MEGABYTE \citep{yu2023megabyte}, applied to bits.
+Each byte is a patch of $P=8$ bits.
+A \emph{global} causal transformer (4 blocks, width 128, 4 heads) runs over the sequence of bytes; its input for byte $k$ is a linear projection of the embedded bits of byte $k-1$ (a learned start vector for $k=0$) plus a position embedding.
+A \emph{local} causal transformer (2 blocks, width 64, 4 heads) then predicts the 8 bits of byte $k$ one at a time, conditioned on the global state for byte $k$ and on the previous bits of the same byte.
+Blocks are pre-LayerNorm with GELU MLPs (expansion 4).
+The output is a 2-way softmax per bit.
+The full-precision model has 1.0\,M parameters.
+
+\paragraph{Ternary weights.}
+In the ternary variant every linear layer inside the transformers (attention, MLP and the global/local projections) uses BitNet b1.58 quantization \citep{ma2024bitnet158}: in the forward pass weights are scaled by their mean absolute value, rounded to $\{-1,0,+1\}$ and rescaled, and the straight-through estimator passes gradients to a full-precision copy.
+Embeddings, LayerNorms and the final 2-way output layer stay in floating point.
+Counting ternary weights at 2 bits and everything else at 16 bits, the model takes 330\,KB (versus 1{,}968\,KB at 16 bits).
+
+\subsection{Training and score}
+The model is trained only on \emph{clean} normal windows: windows with no attack packet, belonging to conversations that never contain an attack.
+Conversations are split 70/30 into training and test, so test normal windows come from conversations never seen in training.
+We train for 3{,}000 steps with AdamW (learning rate $10^{-3}$, betas $(0.9,0.95)$, weight decay 0.01, 100 warm-up steps, cosine decay, gradient clipping at 1.0) on batches of 32 windows sampled from up to 200{,}000 training windows.
+The anomaly score of a window is its mean negative log-likelihood in bits per byte over its real length.
+
+\subsection{Baselines}
+\begin{itemize}
+\item \textbf{byte}: a single-scale causal transformer over bytes with the same width and depth (4 blocks, width 128), 0.87\,M parameters.
+\item \textbf{pares} (byte pairs): a first-order Markov model of each byte given the previous one, with add-one smoothing (65{,}792 parameters).
+\item \textbf{conexiones}: no learning; the score is the number of new connections per packet in the window.
+\end{itemize}
+
+\subsection{Metrics}
+A window is labelled as attack if at least half of its packets are attack packets.
+We report AUC, and the fraction of attack windows detected at a 1\% false-alarm rate in two ways:
+(i) one global threshold, set at the 99th percentile of the scores of test normal windows; and
+(ii) one threshold per service port, set at the 99th percentile of that port's test normal windows (ports with fewer than 200 normal windows use the global threshold).
+Thresholds use only normal windows, never attack labels; note that they are calibrated on the held-out normal test windows themselves (Section~\ref{sec:limits}).
+Neural models are run with 3 seeds and we report mean $\pm$ standard deviation.
+
+\section{Experimental setup}
+\label{sec:setup}
+We use the packet-level versions of two public datasets distributed by the \texttt{nids-datasets} package (``Packet-Bytes'' subset) \citep{pahalavan_nidsdatasets}, which provide per-packet metadata, attack labels and the first payload bytes.
+\begin{itemize}
+\item \textbf{CIC-IDS2017} \citep{sharafaldin2018cicids2017}. Set A (files 6, 13, 16): brute force and web attacks; 300{,}397 windows, of which 4{,}246 attack windows. Set B (files 10, 14, 17): DoS/DDoS, port scan and infiltration; \pend{window counts from the log}.
+\item \textbf{UNSW-NB15} \citep{moustafa2015unswnb15}. The two files with the most attacks (files 12 and 17), first 8\,M packets of each: 539{,}606 windows, 514{,}622 clean normal and 22{,}388 attack windows across nine attack families.
+\end{itemize}
+Everything ran on Kaggle notebooks (2$\times$ NVIDIA T4 for training; CPU for the C measurements).
+The same code and hyper-parameters are used for both datasets.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Per-packet scoring does not work}
+Our first version scored each packet on its own.
+On CIC-IDS2017 set A all models were at chance level (per-packet AUC 0.48--0.58), and the byte model was slightly \emph{below} chance: brute-force packets are repetitive and therefore \emph{less} surprising than normal ones.
+The signal is in the shape of the conversation, not in a single packet, which motivated the window encoding.
+
+\subsection{CIC-IDS2017}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrccc}
+\toprule
+Model & Params & Size (KB) & AUC & Det.\ (global) & Det.\ (per service) \\
+\midrule
+\multicolumn{6}{l}{\emph{Set A: brute force and web attacks}}\\
+conexiones & 0 & 0 & 0.639 & 0.0\% & 2.3\% \\
+pares & 65{,}792 & 128 & 0.875 & 0.0\% & 28.0\% \\
+byte & 867{,}200 & 1{,}694 & $0.980\pm0.002$ & $85.1\pm4.3\%$ & $85.9\pm3.7\%$ \\
+bit & 1{,}007{,}808 & 1{,}968 & $0.962\pm0.017$ & $47.0\pm29.7\%$ & $76.0\pm11.6\%$ \\
+bit, ternary & 1{,}007{,}808 & 330 & $0.978\pm0.004$ & $81.8\pm14.0\%$ & $\mathbf{88.1\pm5.4\%}$ \\
+\midrule
+\multicolumn{6}{l}{\emph{Set B: DoS/DDoS, port scan, infiltration}}\\
+conexiones & 0 & 0 & 0.743 & 0.0\% & 0.0\% \\
+pares & 65{,}792 & 128 & 0.892 & 3.4\% & 41.1\% \\
+byte & 867{,}200 & 1{,}694 & $0.937\pm0.014$ & $39.4\pm3.8\%$ & $59.6\pm7.7\%$ \\
+bit & 1{,}007{,}808 & 1{,}968 & $0.991\pm0.004$ & $89.1\pm12.4\%$ & $\mathbf{97.0\pm1.6\%}$ \\
+bit, ternary & 1{,}007{,}808 & 330 & $\mathbf{0.991\pm0.002}$ & $\mathbf{91.7\pm7.0\%}$ & $95.4\pm3.0\%$ \\
+\bottomrule
+\end{tabular}
+\caption{CIC-IDS2017. Detection of attack windows at about 1\% false alarms, with one global threshold or one threshold per service. Neural models: mean $\pm$ std over 3 seeds.}
+\label{tab:cic}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrcccc}
+\toprule
+Attack (set B) & Windows & pares & byte & bit & bit, ternary \\
+\midrule
+DDoS & 33{,}825 & 44.3\% & $56.0\pm7.9\%$ & $98.5\pm2.2\%$ & $100.0\%$ \\
+DoS Hulk & 48{,}518 & 46.0\% & $72.7\pm10.9\%$ & $99.5\pm0.7\%$ & $100.0\%$ \\
+DoS Slowhttptest & 651 & 35.5\% & $33.0\pm5.3\%$ & $97.5\pm1.7\%$ & $100.0\%$ \\
+PortScan & 13{,}100 & 21.1\% & $24.8\%$ & $95.5\pm4.4\%$ & $79.7\pm22.4\%$ \\
+Infiltration & 1{,}868 & 0.0\% & $39.1\pm1.6\%$ & $15.0\pm10.0\%$ & $0.0\%$ \\
+\bottomrule
+\end{tabular}
+\caption{CIC-IDS2017 set B, detection per attack type (per-service thresholds, about 1\% false alarms).}
+\label{tab:cicb}
+\end{table}
+
+Table~\ref{tab:cic} summarizes CIC-IDS2017.
+On set A, the attacks are easy for every neural model; the byte model and the ternary bit model are on par (86\% vs 88\%), and even the byte-pair baseline catches many web attacks when compared within the same service.
+On set B the bit-level models are clearly ahead: AUC 0.991 versus 0.937 for bytes, and 95--97\% versus 60\% detection.
+Table~\ref{tab:cicb} shows that the gap comes from DoS, DDoS and port scans, where the attack is visible in the structure of the conversation (sizes, directions, new connections).
+Infiltration is not detected by any model.
+
+\paragraph{Is the service port a shortcut?}
+The window header includes the service port, so a model could flag ``unusual service'' rather than ``attack''.
+In a check on set A with the port bytes set to zero, AUC stayed around 0.97, and against normal traffic of the same service both neural models detected 100\% of FTP, SSH and web attacks.
+Hiding the port did, however, move the global-threshold detection of the bit model a lot (83\% to 48\%, single seed), which is one reason we report per-service thresholds and several seeds.
+
+\subsection{UNSW-NB15}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrcccc}
+\toprule
+Model & Size (KB) & AUC & Det.\ (global) & Det.\ (per service) \\
+\midrule
+conexiones & 0 & 0.452 & 2.7\% & 3.2\% \\
+pares & 128 & 0.925 & 53.8\% & 77.3\% \\
+byte & 1{,}694 & $\mathbf{0.988\pm0.001}$ & $61.5\pm4.2\%$ & $\mathbf{85.5\pm0.7\%}$ \\
+bit & 1{,}968 & $0.982\pm0.007$ & $49.3\pm26.2\%$ & $83.4\pm3.3\%$ \\
+bit, ternary & 330 & $0.974\pm0.006$ & $48.0\pm18.4\%$ & $80.3\pm2.0\%$ \\
+\bottomrule
+\end{tabular}
+\caption{UNSW-NB15 (files 12 and 17), same code and settings as CIC-IDS2017.}
+\label{tab:unsw}
+\end{table}
+
+On UNSW-NB15 (Table~\ref{tab:unsw}) the method transfers without changes: all neural models reach AUC 0.97--0.99 and detect 80--86\% of attack windows with per-service thresholds.
+Here bytes and bits are tied (85.5\% vs 83.4\%), and the ternary model loses a few points (80.3\%), mostly on reconnaissance (54\% vs 93\% for the full-precision bit model).
+Backdoor (34--47\%), fuzzers (34--40\%) and shellcode (51\%) are hard for every model; worms (49 windows), generic, exploits and DoS are detected at 87--100\%.
+
+\subsection{Summary of findings}
+\begin{enumerate}
+\item Scoring whole conversation windows works on two independent datasets; scoring single packets does not.
+\item Bits versus bytes: bits win clearly on CIC-IDS2017 DoS/DDoS/port scans, tie on UNSW-NB15, and lose slightly on CIC-IDS2017 set A. Bits are not uniformly better.
+\item Ternary weights change detection by $-3$ to $+12$ points relative to the full-precision bit model, while reducing size about 6$\times$; on CIC-IDS2017 set A they also reduced seed-to-seed variance.
+\end{enumerate}
+
+\section{Running on small hardware}
+\label{sec:c}
+
+We wrote a dependency-free C99 implementation of the inference path (about 250 lines, needing only \texttt{libm}).
+An exporter writes the trained model to a binary file in which each ternary matrix is stored as one floating-point scale plus 2-bit codes.
+The C program computes the score of a window only up to its real length.
+We measured it on Kaggle CPUs (Intel Xeon @ 2.2\,GHz, 4 virtual cores), on 400 test windows (200 normal, 200 attack) per model, compiled with \texttt{gcc -O3 -march=native -ffast-math}.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lcc}
+\toprule
+ & Ternary & Float32 \\
+\midrule
+Model file & 427\,KB & 3{,}937\,KB \\
+Peak process memory & 12.1\,MB & 15.6\,MB \\
+Max.\ difference vs.\ PyTorch (bits/byte) & $4\cdot10^{-6}$ & $2\cdot10^{-6}$ \\
+Speed, 1 core & 7.3 windows/s ($\approx$214 packets/s) & 7.4 windows/s ($\approx$218 packets/s) \\
+Speed, 4 processes & 15.4 windows/s ($\approx$450 packets/s) & -- \\
+\bottomrule
+\end{tabular}
+\caption{The C detector. The file is larger than the 330\,KB of Table~\ref{tab:cic} because non-ternary values are stored at 32 instead of 16 bits.}
+\label{tab:c}
+\end{table}
+
+The C detector gives the same scores as PyTorch (Table~\ref{tab:c}), so the accuracy numbers above are those of the small program.
+Its memory fits a Raspberry-Pi-class device.
+A first, naive version ran at only 21 packets/s; decoding each ternary row once per batch and batching the local model gave a 10$\times$ speed-up.
+At about 214 packets/s per core, the detector is fast enough for a small, quiet network but not for busy links, which move thousands of packets per second.
+On a general-purpose CPU the ternary model is not faster than the float one: its advantage today is size; the speed advantage of multiplication-free ternary arithmetic needs hardware built for it.
+
+\pend{results of smaller models (width 64 and 32): detection vs.\ speed trade-off, from the Kaggle run in progress.}
+
+\section{Limitations}
+\label{sec:limits}
+\begin{itemize}
+\item \textbf{Lab datasets.} CIC-IDS2017 and UNSW-NB15 are lab captures with known labelling and artifact issues \citep{engelen2021troubleshooting,arp2022dos}; results on real networks will likely be lower. We have not yet run a field pilot.
+\item \textbf{Threshold calibration.} Thresholds are set on the held-out normal test windows (no attack labels), which is optimistic compared with calibrating on a separate period of traffic.
+\item \textbf{Window labels.} A window counts as attack if at least half of its packets are attack packets; windows with some but fewer than half attack packets are excluded both from the normal and from the attack test sets.
+\item \textbf{Hard attacks.} Infiltration (CIC-IDS2017), backdoor, fuzzers and shellcode (UNSW-NB15), and bot traffic remain largely undetected.
+\item \textbf{Variance.} Global-threshold detection varies strongly between seeds; per-service thresholds are more stable. Three seeds is a small sample.
+\item \textbf{Throughput.} The C detector processes about 214 packets/s per core; real-time use on busy links needs a smaller model, sampling, or dedicated hardware.
+\item \textbf{Content only.} The encoding uses payload length, direction, new-connection flags and the first 8 payload bytes, but no timing; rate-based attacks may be missed when their packets look normal.
+\end{itemize}
+
+\section{Conclusion}
+A small model that reads packets bit by bit, trained only on normal traffic, is a usable unsupervised anomaly detector at the level of conversation windows on two public datasets, and its weights can be made ternary at little cost, giving a 330\,KB model and a 12\,MB C program that reproduces it exactly.
+Bits are not uniformly better than bytes: they help where attacks change the structure of conversations, and tie elsewhere.
+Next steps are a field pilot on real traffic, smaller and faster models, and inputs that are not byte-aligned (for example CAN bus frames), where a bit-level model should matter more.
+
+\paragraph{Code and data availability.}
+All code, run scripts and raw result tables are at \url{https://github.com/devpala/palabits}.
+The datasets are public.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}
