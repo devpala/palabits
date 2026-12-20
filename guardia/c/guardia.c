@@ -226,5 +226,9 @@ int main(int argc, char **argv) {
     printf("memoria de pesos: %.1f KB | memoria de trabajo: %.1f KB\n", bytes_pesos / 1024.0, bytes_activ / 1024.0);
     printf("%d ventanas en %.2f s, 1 hilo: %.1f ventanas/s, ~%.0f paquetes/s\n", n, seg, n / seg, paquetes / seg);
     if (esperado) printf("diferencia máxima con PyTorch: %.6f bits/byte\n", max_dif);
+    FILE *st = fopen("/proc/self/status", "r");
+    if (st) { char lin_[256]; while (fgets(lin_, sizeof lin_, st))
+        if (!strncmp(lin_, "VmHWM", 5)) printf("memoria máxima del proceso (RAM total usada): %s", lin_ + 6);
+        fclose(st); }
     return 0;
 }
