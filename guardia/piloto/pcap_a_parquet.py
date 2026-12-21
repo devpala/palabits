@@ -61,6 +61,7 @@ def main():
     ap.add_argument("salida")
     ap.add_argument("--etiqueta", default="normal")
     ap.add_argument("--ip-atacante", default=None)
+    ap.add_argument("--protocolo-ataque", default=None, help="tcp o udp: solo ese protocolo cuenta como ataque")
     args = ap.parse_args()
 
     filas, flujo_de, conexiones = [], {}, 0
@@ -69,6 +70,10 @@ def main():
             tipo, j = struct.unpack(">H", pq[12:14])[0], 14
             while tipo == 0x8100 and len(pq) >= j + 4:
                 tipo, j = struct.unpack(">H", pq[j + 2:j + 4])[0], j + 4
+            if tipo != 0x0800:                               # pktmon en Wi-Fi: trama 802.11 + LLC/SNAP marcada como Ethernet
+                k = pq.find(b"\xaa\xaa\x03\x00\x00\x00", 24, 40)
+                if k >= 0 and len(pq) >= k + 8:
+                    tipo, j = struct.unpack(">H", pq[k + 6:k + 8])[0], k + 8
             if tipo != 0x0800:
                 continue
             ip = pq[j:]
@@ -103,15 +108,28 @@ def main():
             conexiones += 1
             flujo_de[clave] = conexiones
         if args.ip_atacante:
-            et = args.etiqueta if args.ip_atacante in (origen, destino) else "normal"
+            es = args.ip_atacante in (origen, destino) and args.protocolo_ataque in (None, nombre)
+            et = args.etiqueta if es else "normal"
         else:
             et = args.etiqueta
         primeros = list(carga[:CONTENIDO]) + [0] * (CONTENIDO - min(len(carga), CONTENIDO))
         filas.append([n, flujo_de[clave], origen, sp, destino, dp, nombre, len(carga), et] + primeros)
 
-    import pandas as pd
     columnas = ["packet_id", "flow_id", "source_ip", "source_port", "destination_ip", "destination_port",
                 "protocol", "payload_length", "attack_label"] + [f"payload_byte_{i + 1}" for i in range(CONTENIDO)]
+    try:
+        import pandas as pd
+    except ImportError:                                      # sin pandas: CSV comprimido, se pasa a parquet en Kaggle
+        import csv
+        import gzip
+        salida = args.salida if args.salida.endswith(".csv.gz") else args.salida.rsplit(".", 1)[0] + ".csv.gz"
+        with gzip.open(salida, "wt", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow(columnas)
+            w.writerows(filas)
+        print(f"{len(filas):,} paquetes IPv4 -> {salida} "
+              f"({sum(f[8] != 'normal' for f in filas):,} marcados como ataque)")
+        return
     df = pd.DataFrame(filas, columns=columnas)
     for c in columnas[-CONTENIDO:]:
         df[c] = df[c].astype(np.uint8)
