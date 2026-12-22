@@ -1,5 +1,13 @@
 # Piloto en una red real (casa de Rubén), diciembre de 2026
 
+> **Corrección (22/12/2026).** La corrida del modelo de bits que se informa abajo usó datos con dos errores del conversor:
+> 1. **Etiquetas:** 3.044 de los 5.064 paquetes marcados como escaneo eran DNS sobre TCP con el router (puerto 53),
+>    o sea tráfico normal. El escaneo real son 2.020 paquetes. En ventanas, unas 96 de las 1.119 "de ataque" eran DNS.
+> 2. **Tamaños:** el tamaño del contenido salía de la captura cortada a 128 bytes, no del tamaño real. Afecta a
+>    cerca del 39% de los paquetes normales.
+>
+> El conversor ya está corregido, pero **el modelo de bits todavía no se volvió a correr**: sus números son provisorios.
+
 ## Qué se hizo
 - **Captura:** 2 horas de tráfico normal de una compu con Windows por Wi-Fi, con `pktmon`, que viene con Windows.
   Solo se ve el tráfico de esa compu. Se guardaron 128 bytes por paquete. Script: `guardia/piloto/capturar_windows.ps1`.
@@ -26,14 +34,14 @@ Los resultados son iguales con el límite global y con el límite por servicio.
 
 ## Lectura honesta
 1. **El detector no ve este escaneo.** Su AUC está muy por debajo de 0,5, así que el escaneo le resulta *más predecible* que
-   el tráfico normal. Cada puerto escaneado deja una ventana de 2 a 4 paquetes vacíos (SYN, RST),
+   el tráfico normal. Cada puerto escaneado deja una ventana de 2 paquetes vacíos (SYN, RST),
    y en una casa ese tipo de paquetes es de lo más común: confirmaciones TCP, cierres de conexión.
    Medir cuánta sorpresa causa el contenido no sirve para un ataque que casi no tiene contenido.
 2. **Esto contrasta con CIC-IDS2017, donde PortScan daba 99%.** Ahí el escaneo era de otra máquina, hacia un
    servidor con un perfil de tráfico muy distinto. En una red de casa, con el escaneo saliendo de la propia compu,
    el resultado no se trasladó. Es una limitación real y va al paper.
 3. **Las falsas alarmas tampoco alcanzan para un producto.** Esta compu genera unas 4.800 ventanas normales por hora.
-   Un 1% de falsas alarmas son unas **48 alarmas por hora**, más de mil por día, y sin contar un usuario más activo.
+   Con el límite elegido (1% de falsas alarmas) serían unas **48 alarmas por hora**, más de mil por día, y sin contar un usuario más activo.
    Un producto de casa necesita uno o dos avisos por día, o sea un nivel de falsas alarmas cerca de 0,001%.
 4. **Contar conexiones nuevas separa mejor (AUC 0,92)**, pero en el nivel útil detecta solo el 3,3%.
    La señal del escaneo es el *patrón* de muchas conexiones cortas a puertos distintos, no el contenido de cada una.
@@ -46,3 +54,27 @@ Los resultados son iguales con el límite global y con el límite por servicio.
 - **Avisar por máquina y por período, no por ventana:** juntar muchas ventanas raras antes de avisar, para bajar
   las falsas alarmas de 48 por hora a algo razonable.
 - **Probar otros ataques reales:** fuerza bruta de contraseñas y descargas raras, siempre contra equipos propios.
+
+## Segunda capa: mirar al equipo entero (`guardia/piloto/por_equipo.py`)
+En vez de puntuar cada conexión, cuenta qué hace cada equipo en cada tramo de tiempo: conexiones nuevas, puertos
+distintos a un mismo destino, conexiones vacías, rechazos (RST) y paquetes. Avisa si alguna medida supera lo más alto
+que vio en lo normal. **No usa el modelo de bits ni una red neuronal:** son estadísticas simples.
+
+Usa los datos corregidos. La captura normal se parte en 5 bloques de tiempo y cada uno se prueba sin haberlo visto.
+
+| Tramo | Equipos | Tramos normales | Escaneo detectado | Falsas alarmas en 2 h |
+|---|---|---|---|---|
+| 60 s | todos | 397 | 4 de 4 | 2 |
+| 60 s | solo la PC | 120 | 4 de 4 | 4 |
+| 10 s | todos | 1.103 | 16 o 17 de 17 | 2 |
+| 10 s | solo la PC | 720 | 16 o 17 de 17 | 2 |
+
+El AUC da 1,000 (redondeado) en todos los bloques.
+
+**Límites de esta prueba:**
+- **Es un solo escaneo, rápido y ruidoso** (unos 1.000 puertos en menos de 3 minutos). Los tramos no son ataques
+  independientes. Uno lento, repartido en horas, no se probó y podría pasar.
+- **Las medidas se eligieron sabiendo cuál era el ataque.** Falta probarlas con ataques nuevos.
+- **2 a 4 falsas alarmas en 2 horas sigue siendo mucho** para una casa, donde el objetivo es 1 o 2 por día. Todas cayeron
+  en el primer bloque de la captura. Con 2 horas no se puede estimar bien una tasa diaria: hacen falta varios días.
+- **Detectar escaneos contando conexiones no es nuevo.** Es un complemento del modelo de bits, no un aporte propio.
