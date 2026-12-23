@@ -14,7 +14,7 @@
 \title{Reading Packets Bit by Bit:\\
 A Ternary Bit-Level Language Model for Unsupervised\\
 Network Anomaly Detection on Small Hardware}
-\author{Rub\'en Palavecino\\ Independent researcher\\ \pend{contact e-mail}}
+\author{Rub\'en Palavecino\\ Independent researcher\\ \texttt{rubenpalavecino985@gmail.com}}
 \date{}
 
 \begin{document}
@@ -25,9 +25,10 @@ We study whether a small autoregressive model that predicts raw packet content o
 Windows of up to 32 consecutive packets of the same client--service conversation are encoded as bytes (direction, payload length and the first 8 payload bytes of each packet).
 A two-level transformer (a global model over bytes and a local model over the 8 bits of each byte) is trained only on normal traffic, and the anomaly score is its surprise in bits per byte.
 With ternary weights ($\{-1,0,+1\}$, BitNet b1.58 style) the model occupies about 330\,KB.
-On CIC-IDS2017 it reaches AUC $0.991\pm0.002$ and detects $95.4\%\pm3.0\%$ of attack windows at about 1\% false alarms on a set dominated by DoS/DDoS and port scans, where a byte-level model of the same size detects $59.6\%$.
+On CIC-IDS2017 it reaches AUC $0.991\pm0.002$ and detects $91.7\%\pm7.0\%$ of attack windows at a 1\% false-alarm rate on a set dominated by DoS/DDoS and port scans ($39.4\%\pm3.8\%$ for a byte-level model of comparable size in parameters); with one threshold per service, detection is $95.4\%\pm3.0\%$ versus $59.6\%$, at a somewhat higher realized false-alarm rate (1.7--1.9\% where measured).
 On UNSW-NB15 all neural variants perform similarly (AUC 0.97--0.99, 80--86\% detection), so the bit-level advantage over bytes is dataset-dependent.
 We export the ternary model to a dependency-free C program that reproduces the PyTorch scores to within $4\cdot10^{-6}$ bits/byte, uses 12\,MB of RAM and processes about 214 packets/s per CPU core; a 6$\times$ smaller ternary model (129\,KB, 7.4\,MB of RAM) reaches 944 packets/s per core with AUC 0.988 on the same attacks.
+In a first two-hour pilot on a real home network, however, the bit model detects none of a TCP port scan (AUC 0.24): the scan is \emph{less} surprising than normal traffic.
 We report negative results and limitations (per-packet scoring fails; infiltration, backdoor and fuzzing attacks remain hard; throughput is not yet enough for busy links), and release all code.
 \end{abstract}
 
@@ -47,6 +48,7 @@ Our goal is practical: a detector that is honest about its accuracy and small en
 \item A conversation-window encoding of packets and a two-level (byte/bit) autoregressive transformer, trained only on normal traffic, whose surprise is used as an anomaly score (Section~\ref{sec:method}).
 \item An evaluation on two public datasets (CIC-IDS2017 and UNSW-NB15) with three seeds per model, a byte-level and a byte-pair baseline, and per-attack results, including where the method fails (Section~\ref{sec:results}).
 \item Evidence that ternary weights cost little or no detection while shrinking the model about 6$\times$ (330\,KB), and a plain-C implementation that matches PyTorch and runs in 12\,MB of RAM (Section~\ref{sec:c}).
+\item A small pilot on a real home network, with a negative result for the bit model that the public datasets did not predict (Section~\ref{sec:pilot}).
 \item A frank list of negative results and limitations (Section~\ref{sec:limits}).
 \end{itemize}
 
@@ -123,8 +125,8 @@ The anomaly score of a window is its mean negative log-likelihood in bits per by
 \subsection{Baselines}
 \begin{itemize}
 \item \textbf{byte}: a single-scale causal transformer over bytes with the same width and depth (4 blocks, width 128), 0.87\,M parameters.
-\item \textbf{pares} (byte pairs): a first-order Markov model of each byte given the previous one, with add-one smoothing (65{,}792 parameters).
-\item \textbf{conexiones}: no learning; the score is the number of new connections per packet in the window.
+\item \textbf{byte pairs}: a first-order Markov model of each byte given the previous one, with add-one smoothing (65{,}792 parameters).
+\item \textbf{new conns}: no learning; the score is the number of new connections per packet in the window.
 \end{itemize}
 
 \subsection{Metrics}
@@ -163,21 +165,21 @@ The signal is in the shape of the conversation, not in a single packet, which mo
 Model & Params & Size (KB) & AUC & Det.\ (global) & Det.\ (per service) \\
 \midrule
 \multicolumn{6}{l}{\emph{Set A: brute force and web attacks}}\\
-conexiones & 0 & 0 & 0.639 & 0.0\% & 2.3\% \\
-pares & 65{,}792 & 128 & 0.875 & 0.0\% & 28.0\% \\
+new conns & 0 & 0 & 0.639 & 0.0\% & 2.3\% \\
+byte pairs & 65{,}792 & 128 & 0.875 & 0.0\% & 28.0\% \\
 byte & 867{,}200 & 1{,}694 & $0.980\pm0.002$ & $85.1\pm4.3\%$ & $85.9\pm3.7\%$ \\
 bit & 1{,}007{,}808 & 1{,}968 & $0.962\pm0.017$ & $47.0\pm29.7\%$ & $76.0\pm11.6\%$ \\
 bit, ternary & 1{,}007{,}808 & 330 & $0.978\pm0.004$ & $81.8\pm14.0\%$ & $\mathbf{88.1\pm5.4\%}$ \\
 \midrule
 \multicolumn{6}{l}{\emph{Set B: DoS/DDoS, port scan, infiltration}}\\
-conexiones & 0 & 0 & 0.743 & 0.0\% & 0.0\% \\
-pares & 65{,}792 & 128 & 0.892 & 3.4\% & 41.1\% \\
+new conns & 0 & 0 & 0.743 & 0.0\% & 0.0\% \\
+byte pairs & 65{,}792 & 128 & 0.892 & 3.4\% & 41.1\% \\
 byte & 867{,}200 & 1{,}694 & $0.937\pm0.014$ & $39.4\pm3.8\%$ & $59.6\pm7.7\%$ \\
 bit & 1{,}007{,}808 & 1{,}968 & $0.991\pm0.004$ & $89.1\pm12.4\%$ & $\mathbf{97.0\pm1.6\%}$ \\
 bit, ternary & 1{,}007{,}808 & 330 & $\mathbf{0.991\pm0.002}$ & $\mathbf{91.7\pm7.0\%}$ & $95.4\pm3.0\%$ \\
 \bottomrule
 \end{tabular}
-\caption{CIC-IDS2017. Detection of attack windows at about 1\% false alarms, with one global threshold or one threshold per service. Neural models: mean $\pm$ std over 3 seeds.}
+\caption{CIC-IDS2017. Detection of attack windows with one global threshold (1\% false alarms) or one threshold per service (1\% target per service; realized rate somewhat higher, see text). Neural models: mean $\pm$ std over 3 seeds.}
 \label{tab:cic}
 \end{table}
 
@@ -186,7 +188,7 @@ bit, ternary & 1{,}007{,}808 & 330 & $\mathbf{0.991\pm0.002}$ & $\mathbf{91.7\pm
 \small
 \begin{tabular}{lrcccc}
 \toprule
-Attack (set B) & Windows & pares & byte & bit & bit, ternary \\
+Attack (set B) & Windows & byte pairs & byte & bit & bit, ternary \\
 \midrule
 DDoS & 33{,}825 & 44.3\% & $56.0\pm7.9\%$ & $98.5\pm2.2\%$ & $100.0\%$ \\
 DoS Hulk & 48{,}518 & 46.0\% & $72.7\pm10.9\%$ & $99.5\pm0.7\%$ & $100.0\%$ \\
@@ -195,15 +197,15 @@ PortScan & 13{,}100 & 21.1\% & $24.8\%$ & $95.5\pm4.4\%$ & $79.7\pm22.4\%$ \\
 Infiltration & 1{,}868 & 0.0\% & $39.1\pm1.6\%$ & $15.0\pm10.0\%$ & $0.0\%$ \\
 \bottomrule
 \end{tabular}
-\caption{CIC-IDS2017 set B, detection per attack type (per-service thresholds, about 1\% false alarms).}
+\caption{CIC-IDS2017 set B, detection per attack type (per-service thresholds, 1\% target per service).}
 \label{tab:cicb}
 \end{table}
 
 Table~\ref{tab:cic} summarizes CIC-IDS2017.
-On set A, the attacks are easy for every neural model; the byte model and the ternary bit model are on par (86\% vs 88\%), and even the byte-pair baseline catches many web attacks when compared within the same service.
+On set A, the byte model and the ternary bit model are on par with per-service thresholds (86\% vs 88\%), while the full-precision bit model is less stable (76\%), and even the byte-pair baseline catches many web attacks when compared within the same service.
 On set B the bit-level models are clearly ahead: AUC 0.991 versus 0.937 for bytes, and 95--97\% versus 60\% detection.
 Table~\ref{tab:cicb} shows that the gap comes from DoS, DDoS and port scans, where the attack is visible in the structure of the conversation (sizes, directions, new connections).
-Infiltration is not detected by any model.
+Infiltration is the exception: the byte model finds 39\% of it, the full-precision bit model 15\% and the ternary model none.
 
 \paragraph{Is the service port a shortcut?}
 The window header includes the service port, so a model could flag ``unusual service'' rather than ``attack''.
@@ -219,8 +221,8 @@ Hiding the port did, however, move the global-threshold detection of the bit mod
 \toprule
 Model & Size (KB) & AUC & Det.\ (global) & Det.\ (per service) \\
 \midrule
-conexiones & 0 & 0.452 & 2.7\% & 3.2\% \\
-pares & 128 & 0.925 & 53.8\% & 77.3\% \\
+new conns & 0 & 0.452 & 2.7\% & 3.2\% \\
+byte pairs & 128 & 0.925 & 53.8\% & 77.3\% \\
 byte & 1{,}694 & $\mathbf{0.988\pm0.001}$ & $61.5\pm4.2\%$ & $\mathbf{85.5\pm0.7\%}$ \\
 bit & 1{,}968 & $0.982\pm0.007$ & $49.3\pm26.2\%$ & $83.4\pm3.3\%$ \\
 bit, ternary & 330 & $0.974\pm0.006$ & $48.0\pm18.4\%$ & $80.3\pm2.0\%$ \\
@@ -240,6 +242,45 @@ Backdoor (34--47\%), fuzzers (34--40\%) and shellcode (51\%) are hard for every 
 \item Bits versus bytes: bits win clearly on CIC-IDS2017 DoS/DDoS/port scans, tie on UNSW-NB15, and lose slightly on CIC-IDS2017 set A. Bits are not uniformly better.
 \item Ternary weights change detection by $-3$ to $+12$ points relative to the full-precision bit model, while reducing size about 6$\times$; on CIC-IDS2017 set A they also reduced seed-to-seed variance.
 \end{enumerate}
+
+\section{A pilot on a home network}
+\label{sec:pilot}
+Lab results may not transfer, so we ran a small pilot on the author's own home network.
+We captured two hours of normal traffic of one Windows PC over Wi-Fi (282{,}603 IPv4 packets), and separately a TCP connect scan of ports 1--1024 from that PC to the home router, mixed with the PC's ordinary traffic (20{,}863 packets, of which 2{,}020 belong to the scan).
+IP addresses were replaced by numbers before training.
+Models were trained from scratch on 7{,}686 normal windows and tested on 2{,}006 normal windows from unseen conversations and 1{,}023 scan windows.
+We did not run the byte-level transformer here.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrccc}
+\toprule
+Model & Size (KB) & AUC & Det.\ (global) & Det.\ (per service) \\
+\midrule
+new conns & 0 & 0.917 & 2.9\% & 2.9\% \\
+byte pairs & 128 & 0.143 & 0.0\% & 0.0\% \\
+bit, ternary & 330 & $0.241\pm0.015$ & 0.0\% & 0.0\% \\
+bit, ternary (small) & 82 & $0.216\pm0.014$ & 0.0\% & 0.0\% \\
+\bottomrule
+\end{tabular}
+\caption{Home-network pilot: detection of a TCP port scan. Bit models: 3 seeds. Sizes count ternary weights at 2 bits and all others at 16 bits.}
+\label{tab:pilot}
+\end{table}
+
+\paragraph{The bit model misses the scan.}
+No seed detects a single scan window (Table~\ref{tab:pilot}), and AUC is far \emph{below} 0.5: the scan is more predictable than normal traffic.
+Our likely explanation is the grouping: each scanned port becomes its own conversation of about two empty packets, which looks like ordinary connection set-up and teardown.
+This contrasts with the port scans of CIC-IDS2017 (Table~\ref{tab:cicb}).
+
+\paragraph{False alarms.}
+This one PC produces about 4{,}700 normal windows per hour, so a 1\% false-alarm rate means roughly 47 alerts per hour, far from the one or two per day that a home user might tolerate.
+
+\paragraph{Looking at the whole host.}
+As a check that the scan is visible at another level, we counted, per local host and time slice, new connections, distinct ports per destination, empty connections, received resets and packets, and flagged a slice when any robust $z$-score exceeded the maximum seen in training.
+With five-fold validation over time blocks, this detects all 4 one-minute scan slices, with 2 false alarms in two hours over all hosts (4 when only the PC is modelled).
+This is a standard kind of scan detection, not a contribution of this paper; its features were chosen knowing the attack, and it was tested on a single fast scan.
+It suggests that content surprise needs a complementary host-level view.
 
 \section{Running on small hardware}
 \label{sec:c}
@@ -295,12 +336,13 @@ mini & 47{,}408 & 56\,KB & $0.942\pm0.025$ & $29.6\pm18.0\%$ & $81.2\pm1.8\%$ & 
 
 The small model (Table~\ref{tab:small}) is about 4$\times$ faster (944 packets/s per core) with a 129\,KB file and 7.4\,MB of RAM, and keeps almost the same AUC (0.988 vs.\ 0.993); it still detects DoS and DDoS at 98--100\%, but its port-scan detection drops from 99\% to $30\pm4\%$.
 The mini model is faster still but loses accuracy and is unstable across seeds.
-Running the small model on four cores would plausibly exceed 3{,}000 packets/s, which is enough for a home or small-office network; we have not measured this.
+We did not measure multi-core throughput of the small model.
 
 \section{Limitations}
 \label{sec:limits}
 \begin{itemize}
-\item \textbf{Lab datasets.} CIC-IDS2017 and UNSW-NB15 are lab captures with known labelling and artifact issues \citep{engelen2021troubleshooting,arp2022dos}; results on real networks will likely be lower. We have not yet run a field pilot.
+\item \textbf{Lab datasets.} CIC-IDS2017 and UNSW-NB15 are lab captures with known labelling and artifact issues \citep{engelen2021troubleshooting,arp2022dos}; on a real home network our bit model missed a port scan entirely (Section~\ref{sec:pilot}).
+\item \textbf{Pilot size.} The pilot covers one PC, two hours and one fast scan; it cannot estimate a daily false-alarm rate or performance on other attacks.
 \item \textbf{False-alarm rate.} Per-service thresholds target 1\% per service, but the realized overall rate was 1.7--1.9\% where measured (Table~\ref{tab:small}); global-threshold numbers are at exactly 1\%. At network scale even 1\% of windows is many alerts.
 \item \textbf{Threshold calibration.} Thresholds are set on the held-out normal test windows (no attack labels), which is optimistic compared with calibrating on a separate period of traffic.
 \item \textbf{Window labels.} A window counts as attack if at least half of its packets are attack packets; windows with some but fewer than half attack packets are excluded both from the normal and from the attack test sets.
@@ -311,13 +353,14 @@ Running the small model on four cores would plausibly exceed 3{,}000 packets/s, 
 \end{itemize}
 
 \section{Conclusion}
-A small model that reads packets bit by bit, trained only on normal traffic, is a usable unsupervised anomaly detector at the level of conversation windows on two public datasets, and its weights can be made ternary at little cost, giving a 330\,KB model and a 12\,MB C program that reproduces it exactly.
+A small model that reads packets bit by bit, trained only on normal traffic, detects many attacks at the level of conversation windows on two public datasets, and its weights can be made ternary at little cost, giving a 330\,KB model and a 12\,MB C program that reproduces it exactly.
 Bits are not uniformly better than bytes: they help where attacks change the structure of conversations, and tie elsewhere.
-Next steps are a field pilot on real traffic, smaller and faster models, and inputs that are not byte-aligned (for example CAN bus frames), where a bit-level model should matter more.
+These results did not carry over to a port scan on a real home network, where the model detected nothing and a simple host-level count did better; it is not ready for deployment.
+Next steps are host-level context, longer captures with more attack types, and inputs that are not byte-aligned (for example CAN bus frames), where a bit-level model should matter more.
 
 \paragraph{Code and data availability.}
 All code, run scripts and raw result tables are at \url{https://github.com/devpala/palabits}.
-The datasets are public.
+The two benchmark datasets are public; the home-network capture is private and is not released.
 
 \bibliographystyle{plainnat}
 \bibliography{refs}
