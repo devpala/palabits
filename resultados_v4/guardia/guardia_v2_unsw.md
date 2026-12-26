@@ -1,5 +1,7 @@
 # Guard v2 en un segundo dataset: UNSW-NB15
 
+> **Reemplazado (2026-12-26).** La precisión de este informe se midió con un reparto que podía repetir conversaciones entre entreno y prueba. Los números vigentes están en [medicion_v3.md](medicion_v3.md).
+
 Corrida en Kaggle (GPU T4 x2), script `guardia/correr_unsw.sh` (2026-12-20, 4.399 s). Archivos 12 y 17 de UNSW-NB15 Packet-Bytes (los 2 con más ataques), 8 millones de paquetes de cada uno: 539.606 ventanas, 514.622 normales limpias, 22.388 de ataque.
 Mismo código y mismos ajustes que en CIC-IDS2017. 3 semillas por modelo neuronal: promedio ± desvío.
 

@@ -1,5 +1,7 @@
 # Guard: modelos ternarios más chicos (detección vs. velocidad)
 
+> **Reemplazado (2026-12-26).** La precisión de este informe se midió con un reparto que podía repetir conversaciones entre entreno y prueba. Los números vigentes están en [medicion_v3.md](medicion_v3.md).
+
 Corrida en Kaggle (GPU T4 x2 para entrenar; CPU Intel Xeon 2,0 GHz para el C), script `guardia/c/correr_chicos_kaggle.sh`, 2026-12-20, 2.394 s.
 CIC-IDS2017 archivos 10, 14, 17 (DoS/DDoS, PortScan, Infiltration). Todos con pesos ternarios. Detector en C con `gcc -O3 -march=native -ffast-math`, 1 hilo, 400 ventanas.
 

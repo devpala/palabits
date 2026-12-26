@@ -1,5 +1,7 @@
 # Piloto en una red real (casa de Rubén), diciembre de 2026
 
+> **Reemplazado (2026-12-26).** La precisión de este informe se midió con un reparto que podía repetir conversaciones entre entreno y prueba. Los números vigentes están en [medicion_v3.md](medicion_v3.md).
+
 > **Corrección (23/12/2026).** La primera corrida usó datos con dos errores del conversor: 3.044 paquetes de DNS sobre TCP
 > con el router estaban marcados como escaneo, y los tamaños salían de la captura cortada a 128 bytes (afectaba a cerca
 > del 39% de los paquetes normales). Se corrigió y **se volvió a correr todo; los números de abajo son los corregidos**.

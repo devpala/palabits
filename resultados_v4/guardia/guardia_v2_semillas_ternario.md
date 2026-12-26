@@ -1,5 +1,7 @@
 # Guard v2: varias semillas, ternario y ataques más difíciles
 
+> **Reemplazado (2026-12-26).** La precisión de este informe se midió con un reparto que podía repetir conversaciones entre entreno y prueba. Los números vigentes están en [medicion_v3.md](medicion_v3.md).
+
 Corrida en Kaggle (GPU T4 x2), versión guardada del cuaderno, script `guardia/correr_kaggle.sh` (2026-12-19, 8.662 s en total).
 Ventanas de hasta 32 paquetes seguidos entre el mismo cliente y servicio. Aprende solo con tráfico normal. Las IP no se le muestran al modelo. Puerto visible. Con varias corridas: promedio ± desvío (3 semillas).
 

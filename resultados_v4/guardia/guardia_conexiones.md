@@ -1,5 +1,7 @@
 # PalaBits Guard v2 — windows of packets per conversation (CIC-IDS2017, files 6, 13, 16)
 
+> **Reemplazado (2026-12-26).** La precisión de este informe se midió con un reparto que podía repetir conversaciones entre entreno y prueba. Los números vigentes están en [medicion_v3.md](medicion_v3.md).
+
 Run on Kaggle (2× T4, ~15 min including download). Script: `guardia/guardia_conexiones.py`, 3,000 training steps.
 
 Each window = up to 32 consecutive packets between the same client and the same service
