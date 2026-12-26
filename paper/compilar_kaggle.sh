@@ -6,6 +6,7 @@ apt-get -qq update > /dev/null && DEBIAN_FRONTEND=noninteractive apt-get -qq ins
 pdflatex -interaction=nonstopmode main.tex > /dev/null
 bibtex main
 pdflatex -interaction=nonstopmode main.tex > /dev/null
+pdflatex -interaction=nonstopmode main.tex > /dev/null
 pdflatex -interaction=nonstopmode main.tex > log_final.txt
 grep -E "^!|Warning|undefined" main.log | sort | uniq -c | head -40
 cp main.pdf /kaggle/working/paper_palabits_guard.pdf && ls -l /kaggle/working/paper_palabits_guard.pdf

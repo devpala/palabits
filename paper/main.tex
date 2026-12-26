@@ -22,7 +22,7 @@ for Unsupervised Network Anomaly Detection}
 Small autoregressive models trained only on normal traffic can flag network attacks by their surprise.
 We ask whether such a model should read packets as \emph{bits} rather than bytes, and what ternary weights ($\{-1,0,+1\}$, BitNet b1.58 style) cost in each case.
 Windows of up to 32 consecutive packets of the same client--service conversation are encoded as bytes (direction, payload length and the first 8 payload bytes of each packet) and scored in bits per byte by a two-level bit model or a single-level byte model with about one million parameters.
-On three attack sets from CIC-IDS2017 and UNSW-NB15, over three conversation-level splits with separate calibration traffic, the neural models reach mean AUC 0.95--0.99, well above an Isolation Forest on simple window statistics (0.68--0.85).
+On three attack sets from CIC-IDS2017 and UNSW-NB15, over three conversation-level splits with separate calibration traffic, the neural models reach mean AUC 0.95--0.99, above both an Isolation Forest on simple window statistics (0.68--0.85) and a byte-pair Markov model (0.82--0.92).
 The advantage of bits, however, is narrow.
 With full-precision weights, bits beat bytes on one set (AUC 0.982 vs.\ 0.948) and tie on the other two; with ternary weights there is no consistent winner on that set, and bytes are better on UNSW-NB15 (AUC 0.988 vs.\ 0.973).
 Ternary weights shrink both models five- to sixfold, to about 350\,KB; on average they do not hurt the byte model but do hurt the bit model on UNSW-NB15.
@@ -135,7 +135,7 @@ A window is labelled as attack if at least half of its packets are attack packet
 We report AUC and the fraction of attack windows detected (det.) with two kinds of threshold:
 (i) one global threshold, set at the 99th percentile of the scores of the \emph{calibration} normal windows; and
 (ii) one threshold per service port, set in the same way on that port's calibration windows (ports with fewer than 200 use the global threshold).
-Thresholds never use attack labels.
+Attack windows are never used to set thresholds, but selecting clean training and calibration traffic does rely on the dataset labels.
 Because they are applied to other conversations, the false-alarm rate on test traffic is not exactly 1\%, so we always report the realized rate (FA).
 Values are mean $\pm$ sample standard deviation over the three splits. With three splits this is only a rough indication, and we do not claim statistical significance.
 
@@ -380,7 +380,7 @@ The mini model is faster still but loses accuracy.
 \end{itemize}
 
 \section{Conclusion}
-Small language models that read windows of packets, trained only on normal traffic, separate many attacks on two public datasets much better than an Isolation Forest on simple statistics.
+Small language models that read windows of packets, trained only on normal traffic, separate many attacks on two public datasets better than the simple baselines we tried.
 Reading bits instead of bytes helped at full precision on one attack set, but this advantage did not hold in general once both models had ternary weights; a 350\,KB ternary byte model was at least as good on the other two sets.
 We therefore see no general reason to prefer bits for byte-aligned IP traffic.
 Neither model is ready for deployment: false-alarm rates did not transfer reliably between conversations, and in a home network every language model missed a port scan that simple window statistics reveal.
