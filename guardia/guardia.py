@@ -117,7 +117,7 @@ def armar(tipo, largo, args):
     if tipo == "bit_parches":
         return experimento.ModeloParches(largo, 8, args.dim, args.capas, args.cabezas, args.dim_local,
                                          ternario=args.ternario)
-    return experimento.Modelo(257, largo + 1, args.dim, args.capas, args.cabezas)
+    return experimento.Modelo(257, largo + 1, args.dim, args.capas, args.cabezas, ternario=args.ternario)
 
 
 def lote_entrada(tipo, p):
@@ -203,8 +203,10 @@ class Pares:
 def auc(normal, ataque):
     """Probabilidad de que un ataque al azar sorprenda más que un paquete normal al azar."""
     todos = np.concatenate([normal, ataque])
-    orden = todos.argsort().argsort().astype(np.float64) + 1
-    r = orden[len(normal):].sum()
+    # rango promedio en los empates (si no, un puntaje con pocos valores distintos da un AUC falso)
+    _, inv, cuantos = np.unique(todos, return_inverse=True, return_counts=True)
+    fin = np.cumsum(cuantos)
+    r = (fin - (cuantos - 1) / 2)[inv.ravel()][len(normal):].sum()
     return (r - len(ataque) * (len(ataque) + 1) / 2) / (len(normal) * len(ataque))
 
 
@@ -286,7 +288,7 @@ def main():
             torch.save({"tipo": tipo, "config": vars(args), "modelo": {k: v.cpu() for k, v in modelo.state_dict().items()}},
                        os.path.join(args.salida, f"guardia_{tipo}.pt"))
         det, corte = detecta_con_falsas(s_n, s_a)
-        fila = {"modelo": tipo + ("_ternario" if tipo == "bit_parches" and args.ternario else ""),
+        fila = {"modelo": tipo + ("_ternario" if tipo in ("byte", "bit_parches") and args.ternario else ""),
                 "parametros": params, "segundos_entreno": round(seg, 1),
                 "microsegundos_por_paquete": round(us, 1),
                 "auc": round(auc(s_n, s_a), 4), "detecta_con_1pct_falsas": round(det, 4),

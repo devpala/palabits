@@ -17,7 +17,16 @@ Compara:
   bit_parches : PalaBits (lee bits, en parches de 8)
   byte        : el mismo modelo leyendo bytes
   pares       : sin red neuronal: qué byte suele venir después de cuál
-  conexiones  : sin aprender nada: cuántas conexiones nuevas hay en la ventana
+  conexiones  : sin aprender nada: cada cuánto cambia la conexión de un paquete al siguiente
+  largo       : sin aprender nada: cuántos paquetes tiene la ventana (control de atajos)
+  bosque      : IsolationForest sobre 9 números simples de la ventana (tamaños, direcciones, ...)
+  *_ternario  : pesos -1/0/+1;  chico_ternario y mini_ternario: bit_parches más chicos
+
+Versión 3 de la medición (2026-12-25):
+  - una conversación que aparece en varios archivos es UNA sola (antes podía caer en entreno y en prueba);
+  - los límites de alarma se fijan con tráfico normal de CALIBRACIÓN y las falsas alarmas se miden en
+    otro tráfico normal, de PRUEBA (reparto por conversación: 70% / 15% / 15%);
+  - cada semilla usa otro reparto; el desvío es el muestral (n-1).
 
     python guardia/guardia_conexiones.py ARCHIVO.parquet [...] --salida resultados
 """
@@ -46,7 +55,9 @@ def armar_ventanas(pid, cliente, servidor, puerto, proto, flujo, de_cliente, lar
 
     Todos los argumentos son arreglos de largo N (contenido: [N, CONTENIDO] uint8).
     Devuelve (ventanas uint8 [V, CABECERA + W*POR_PAQUETE], largos [V], frac_ataque [V],
-              etiqueta [V] (la del primer paquete de ataque, o la del primero), grupo [V], nuevas [V], paquetes [V]).
+              etiqueta [V] (la del primer paquete de ataque, o la del primero), clave [V, 4], nuevas [V], paquetes [V]).
+    "nuevas" cuenta los paquetes cuya conexión difiere de la del paquete anterior de la ventana: con varias
+    conexiones intercaladas la misma conexión cuenta más de una vez.
     """
     N = len(pid)
     # código único por grupo
@@ -92,12 +103,13 @@ def armar_ventanas(pid, cliente, servidor, puerto, proto, flujo, de_cliente, lar
     primer_ataque = np.full(V, N)
     np.minimum.at(primer_ataque, ventana, rango_ataque)
     elegido = np.where(primer_ataque < N, primer_ataque, np.flatnonzero(nueva_ventana))
-    return salida, largos, frac, et[elegido], g[nueva_ventana], nuevas, paquetes
+    return salida, largos, frac, et[elegido], clave[primeros], nuevas, paquetes
 
 
 # ================================================================ leer el parquet
 
-def leer_archivo(ruta, W, max_paquetes):
+def leer_archivo(ruta, W, max_paquetes, ips_vistas):
+    """ips_vistas: diccionario IP -> número compartido entre archivos (la misma máquina, el mismo número)."""
     import pandas as pd
     import pyarrow.parquet as pq
     pf = pq.ParquetFile(ruta)
@@ -121,7 +133,8 @@ def leer_archivo(ruta, W, max_paquetes):
     de_cliente = dp <= sp                       # el servicio es el puerto más chico
     puerto = np.where(de_cliente, dp, sp)
     ips = pd.concat([df["source_ip"], df["destination_ip"]]).astype(str)
-    codigos, _ = pd.factorize(ips)
+    codigos, unicas = pd.factorize(ips)
+    codigos = np.array([ips_vistas.setdefault(ip, len(ips_vistas)) for ip in unicas], np.int64)[codigos]
     src, dst = codigos[:len(df)], codigos[len(df):]
     cliente = np.where(de_cliente, src, dst)
     servidor = np.where(de_cliente, dst, src)
@@ -135,6 +148,45 @@ def leer_archivo(ruta, W, max_paquetes):
     return armar_ventanas(df["packet_id"].to_numpy(np.int64), cliente, servidor, puerto, proto,
                           df["flow_id"].to_numpy(np.int64), de_cliente,
                           df["payload_length"].fillna(0).to_numpy(np.int64), contenido, ataque, etiqueta, W)
+
+
+# ================================================================ reparto, controles simples y límites (solo numpy)
+
+def repartir(grupos, limpio, semilla):
+    """Reparte conversaciones enteras: 70% entreno, 15% calibración, 15% prueba. Devuelve tres máscaras."""
+    ids = np.unique(grupos[limpio])
+    np.random.default_rng(semilla).shuffle(ids)
+    a, b = int(len(ids) * 0.7), int(len(ids) * 0.85)
+    return tuple(limpio & np.isin(grupos, x) for x in (ids[:a], ids[a:b], ids[b:]))
+
+
+def rasgos(p, paquetes, nuevas):
+    """9 números simples por ventana, sacados de los mismos bytes que lee el modelo (sin el puerto)."""
+    W = (p.shape[1] - CABECERA) // POR_PAQUETE
+    q = p[:, CABECERA:].reshape(len(p), W, POR_PAQUETE)
+    hay = np.arange(W)[None] < paquetes[:, None]
+    n = paquetes.astype(np.float64)
+    tam = (q[:, :, 1].astype(np.float64) * 256 + q[:, :, 2]) * hay
+    media = tam.sum(1) / n
+    desvio = np.sqrt(np.maximum((tam ** 2).sum(1) / n - media ** 2, 0))
+    cliente = ((((q[:, :, 0] - 1) & 2) > 0) & hay).sum(1) / n
+    vacios = ((tam == 0) & hay).sum(1) / n
+    ceros = ((q[:, :, 3:] == 0).sum(2) * hay).sum(1) / (n * CONTENIDO)
+    distintos = np.array([len(np.unique(f[:k])) for f, k in zip(tam, paquetes)]) / n
+    return np.stack([n, np.log1p(media), np.log1p(desvio), np.log1p(tam.max(1)), cliente, vacios, ceros,
+                     distintos, nuevas / n], 1)
+
+
+def limites(s_c, pu_c, falsas=0.01, minimo=200):
+    """Límites de alarma sacados SOLO de la calibración: (general, {puerto: límite})."""
+    general = float(np.quantile(s_c, 1 - falsas))
+    return general, {int(pu): float(np.quantile(s_c[pu_c == pu], 1 - falsas))
+                     for pu, k in zip(*np.unique(pu_c, return_counts=True)) if k >= minimo}
+
+
+def alarmas(s, pu, general, por_puerto):
+    """(alarma con un solo límite, alarma con límite por servicio) para cada ventana."""
+    return s > general, s > np.array([por_puerto.get(int(x), general) for x in pu])
 
 
 # ================================================================ principal
@@ -170,12 +222,20 @@ def main():
     rng = np.random.default_rng(0)
     torch.manual_seed(0)
 
-    V, L, FR, ET, GR, NU, PQ = [], [], [], [], [], [], []
-    for n, ruta in enumerate(args.archivos):
-        v, l, fr, et, gr, nu, pq_ = leer_archivo(ruta, args.ventana, args.max_por_archivo)
-        V.append(v); L.append(l); FR.append(fr); ET.append(et); GR.append(gr + n * 10**9); NU.append(nu); PQ.append(pq_)
+    V, L, FR, ET, CL, NU, PQ = [], [], [], [], [], [], []
+    ips_vistas = {}
+    for ruta in args.archivos:
+        for lista, x in zip((V, L, FR, ET, CL, NU, PQ),
+                            leer_archivo(ruta, args.ventana, args.max_por_archivo, ips_vistas)):
+            lista.append(x)
     p, largos, frac, etiquetas = np.concatenate(V), np.concatenate(L), np.concatenate(FR), np.concatenate(ET)
-    grupos, nuevas, paquetes = np.concatenate(GR), np.concatenate(NU), np.concatenate(PQ)
+    nuevas, paquetes = np.concatenate(NU), np.concatenate(PQ)
+    _, grupos = np.unique(np.concatenate(CL), axis=0, return_inverse=True)
+    grupos = grupos.ravel()
+    por_archivo = [set(np.unique(x)) for x in np.split(grupos, np.cumsum([len(v) for v in V])[:-1])]
+    vistos = [g for x in por_archivo for g in x]
+    print(f"Conversaciones: {len(set(vistos)):,}; aparecen en más de un archivo: "
+          f"{int((np.unique(vistos, return_counts=True)[1] > 1).sum()):,}")
     largo = p.shape[1]
     puerto_v = p[:, 0].astype(np.int64) * 256 + p[:, 1]
     if args.sin_puerto:
@@ -190,88 +250,103 @@ def main():
     for t, c in sorted(zip(tipos, cuantos), key=lambda x: -x[1]):
         print(f"  {t}: {c:,} ventanas")
 
-    # una conversación entera va a entreno o a prueba, nunca a las dos
-    ids = np.unique(grupos[limpio])
-    rng.shuffle(ids)
-    de_entreno = np.isin(grupos, ids[: int(len(ids) * 0.7)])
-    entreno = np.flatnonzero(limpio & de_entreno)
-    entreno = rng.permutation(entreno)[: args.entreno]
-    prueba_normal = rng.permutation(np.flatnonzero(limpio & ~de_entreno))[: args.prueba_normal]
     prueba_ataque = np.flatnonzero(es_ataque)
-    print(f"Aprende con {len(entreno):,} ventanas normales. Prueba: {len(prueba_normal):,} normales que no vio "
-          f"y {len(prueba_ataque):,} de ataque.\n", flush=True)
-
-    pu_n, pu_a = puerto_v[prueba_normal], puerto_v[prueba_ataque]
-    et_a = etiquetas[prueba_ataque]
+    pu_a, et_a = puerto_v[prueba_ataque], etiquetas[prueba_ataque]
     resultados = []
-    for tipo in args.modelos:
-        semillas = range(args.semillas) if tipo in ("byte", "bit_parches") else [0]
-        for semilla in semillas:
-            print(f"=== {tipo} (semilla {semilla}) ===", flush=True)
+    # por semilla afuera: si la corrida se corta, queda una semilla completa de todos los modelos
+    for semilla in range(args.semillas):
+        m_e, m_c, m_p = repartir(grupos, limpio, semilla)
+        rng = np.random.default_rng(1000 + semilla)
+        entreno = rng.permutation(np.flatnonzero(m_e))[: args.entreno]
+        calib = rng.permutation(np.flatnonzero(m_c))[: args.prueba_normal]
+        prueba = rng.permutation(np.flatnonzero(m_p))[: args.prueba_normal]
+        print(f"\n##### semilla {semilla}: aprende con {len(entreno):,} ventanas normales, calibra con {len(calib):,}, "
+              f"prueba con {len(prueba):,} normales y {len(prueba_ataque):,} de ataque", flush=True)
+        partes = (calib, prueba, prueba_ataque)
+        for nombre in args.modelos:
+            a = argparse.Namespace(**vars(args))
+            a.ternario = args.ternario or nombre.endswith("_ternario")
+            tipo = nombre.removesuffix("_ternario")
+            if tipo in ("chico", "mini"):
+                a.dim, a.dim_local = (64, 32) if tipo == "chico" else (32, 16)
+                a.capas, tipo = 2, "bit_parches"
+            if a.ternario and tipo in ("byte", "bit_parches") and not nombre.endswith("_ternario"):
+                nombre += "_ternario"
+            print(f"=== {nombre} (semilla {semilla}) ===", flush=True)
+            params, us, kb = 0, 0.0, 0.0
             if tipo == "conexiones":
-                # sin modelo: más conexiones nuevas por paquete = más sospechoso
-                s_n = (nuevas / paquetes)[prueba_normal] + paquetes[prueba_normal] * 1e-3
-                s_a = (nuevas / paquetes)[prueba_ataque] + paquetes[prueba_ataque] * 1e-3
-                params, us, kb = 0, 0.0, 0.0
+                S = [(nuevas / paquetes + paquetes * 1e-3)[i] for i in partes]
+            elif tipo == "largo":
+                S = [paquetes[i].astype(np.float64) for i in partes]
+            elif tipo == "bosque":
+                from sklearn.ensemble import IsolationForest
+                m = IsolationForest(n_estimators=200, max_samples=4096, random_state=semilla, n_jobs=2)
+                m.fit(rasgos(p[entreno], paquetes[entreno], nuevas[entreno]))
+                S = [-m.score_samples(rasgos(p[i], paquetes[i], nuevas[i])) for i in partes]
             elif tipo == "pares":
                 m = g1.Pares(p[entreno], largos[entreno])
-                s_n, us = m.sorpresa(p[prueba_normal], largos[prueba_normal])
-                s_a, _ = m.sorpresa(p[prueba_ataque], largos[prueba_ataque])
+                S = [m.sorpresa(p[i], largos[i])[0] for i in partes]
                 params = 257 * 256
                 kb = params * 2 / 1024
             else:
                 torch.manual_seed(semilla)
                 np.random.seed(semilla)
-                modelo = g1.armar(tipo, largo, args).to(disp)
+                modelo = g1.armar(tipo, largo, a).to(disp)
                 params = sum(x.numel() for x in modelo.parameters())
                 kb = tamano_kb(modelo)
-                g1.entrenar(tipo, modelo, p[entreno], largos[entreno], args, disp)
-                s_n, us = g1.sorpresa(tipo, modelo, p[prueba_normal], largos[prueba_normal], disp, lote=128)
-                s_a, _ = g1.sorpresa(tipo, modelo, p[prueba_ataque], largos[prueba_ataque], disp, lote=128)
+                g1.entrenar(tipo, modelo, p[entreno], largos[entreno], a, disp)
+                S, tiempos = zip(*[g1.sorpresa(tipo, modelo, p[i], largos[i], disp, lote=128) for i in partes])
+                us = tiempos[1]
                 if args.guardar_modelo and tipo == "bit_parches" and semilla == 0:
                     os.makedirs(args.guardar_modelo, exist_ok=True)
-                    torch.save({"estado": modelo.state_dict(), "args": vars(args), "largo": largo},
+                    torch.save({"estado": modelo.state_dict(), "args": vars(a), "largo": largo},
                                os.path.join(args.guardar_modelo, "modelo.pt"))
-                    i_n = rng.permutation(len(prueba_normal))[:200]
+                    i_n = rng.permutation(len(prueba))[:200]
                     i_a = rng.permutation(len(prueba_ataque))[:200]
                     np.savez(os.path.join(args.guardar_modelo, "ventanas.npz"),
-                             p=np.concatenate([p[prueba_normal[i_n]], p[prueba_ataque[i_a]]]),
-                             largos=np.concatenate([largos[prueba_normal[i_n]], largos[prueba_ataque[i_a]]]),
-                             sorpresa=np.concatenate([s_n[i_n], s_a[i_a]]),
+                             p=np.concatenate([p[prueba[i_n]], p[prueba_ataque[i_a]]]),
+                             largos=np.concatenate([largos[prueba[i_n]], largos[prueba_ataque[i_a]]]),
+                             sorpresa=np.concatenate([S[1][i_n], S[2][i_a]]),
                              ataque=np.r_[np.zeros(len(i_n)), np.ones(len(i_a))])
-            det, corte = g1.detecta_con_falsas(s_n, s_a)
-            det_s, falsas_s, alarma_a = detecta_por_servicio(s_n, pu_n, s_a, pu_a)
-            fila = {"modelo": tipo + ("_ternario" if tipo == "bit_parches" and args.ternario else ""),
-                    "semilla": semilla, "parametros": params, "kb": round(kb, 1), "microsegundos_por_ventana": round(us, 1),
-                    "auc": round(g1.auc(s_n, s_a), 4), "detecta_con_1pct_falsas": round(det, 4),
-                    "detecta_limite_por_servicio": round(det_s, 4), "falsas_limite_por_servicio": round(falsas_s, 4),
+            s_c, s_n, s_a = S
+            general, por_puerto = limites(s_c, puerto_v[calib])
+            fg, fs = alarmas(s_n, puerto_v[prueba], general, por_puerto)
+            ag, as_ = alarmas(s_a, pu_a, general, por_puerto)
+            fila = {"modelo": nombre, "semilla": semilla, "parametros": params, "kb": round(kb, 1),
+                    "microsegundos_por_ventana": round(us, 1), "auc": round(float(g1.auc(s_n, s_a)), 4),
+                    "detecta_general": round(float(ag.mean()), 4), "falsas_general": round(float(fg.mean()), 4),
+                    "detecta_servicio": round(float(as_.mean()), 4), "falsas_servicio": round(float(fs.mean()), 4),
                     "por_ataque": {}}
             for t in tipos:
                 sel = et_a == t
                 if sel.sum() >= 5:
-                    fila["por_ataque"][t] = {"ventanas": int(sel.sum()), "auc": round(g1.auc(s_n, s_a[sel]), 4),
-                                             "detecta_con_1pct_falsas": round(float((s_a[sel] > corte).mean()), 4),
-                                             "detecta_limite_por_servicio": round(float(alarma_a[sel].mean()), 4)}
-            print(f"  AUC {fila['auc']:.3f} | 1% de falsas (un solo límite): detecta {det:.1%} | "
-                  f"límite por servicio: detecta {det_s:.1%} con {falsas_s:.2%} de falsas\n", flush=True)
+                    fila["por_ataque"][t] = {"ventanas": int(sel.sum()), "auc": round(float(g1.auc(s_n, s_a[sel])), 4),
+                                             "detecta_general": round(float(ag[sel].mean()), 4),
+                                             "detecta_servicio": round(float(as_[sel].mean()), 4)}
+            print(f"  AUC {fila['auc']:.3f} | un solo límite: detecta {ag.mean():.1%} con {fg.mean():.2%} de falsas | "
+                  f"por servicio: detecta {as_.mean():.1%} con {fs.mean():.2%} de falsas\n", flush=True)
             resultados.append(fila)
+            np.savez_compressed(os.path.join(args.salida, f"puntajes_{nombre}_{semilla}.npz"),
+                                s_c=np.float32(s_c), s_n=np.float32(s_n), s_a=np.float32(s_a))
             with open(os.path.join(args.salida, "guardia_conexiones.json"), "w", encoding="utf-8") as fh:
-                json.dump({"archivos": [os.path.basename(a) for a in args.archivos], "ventana": args.ventana,
-                           "sin_puerto": args.sin_puerto, "resultados": resultados}, fh, ensure_ascii=False, indent=2)
+                json.dump({"version_medicion": 3, "archivos": [os.path.basename(x) for x in args.archivos],
+                           "ventana": args.ventana, "sin_puerto": args.sin_puerto, "resultados": resultados},
+                          fh, ensure_ascii=False, indent=2)
 
     def ms(vals, pct=True):
         v = np.array(vals, dtype=float)
-        f = (lambda x: f"{x:.1%}") if pct else (lambda x: f"{x:.3f}")
-        return f(v.mean()) if len(v) == 1 else f"{f(v.mean())} ± {f(v.std())}"
+        f = (lambda x: f"{x:.2%}" if x < 0.05 else f"{x:.1%}") if pct else (lambda x: f"{x:.3f}")
+        return f(v.mean()) if len(v) == 1 else f"{f(v.mean())} ± {f(v.std(ddof=1))}"
 
     nombres = list(dict.fromkeys(r["modelo"] for r in resultados))
     de = {n: [r for r in resultados if r["modelo"] == n] for n in nombres}
-    filas = ["| Modelo | Corridas | Parámetros | Tamaño (KB) | AUC (1 = perfecto, 0,5 = azar) | Detecta, un solo límite (1% falsas) "
-             "| Detecta, límite por servicio (1% falsas) |", "|---|---|---|---|---|---|---|"]
+    filas = ["| Modelo | Corridas | Parámetros | Tamaño (KB) | AUC | Detecta, un solo límite | Falsas reales "
+             "| Detecta, límite por servicio | Falsas reales |", "|---|---|---|---|---|---|---|---|---|"]
     for n in nombres:
         rs = de[n]
-        filas.append(f"| {n} | {len(rs)} | {rs[0]['parametros']:,} | {rs[0]['kb']:,.0f} | {ms([r['auc'] for r in rs], False)} | "
-                     f"{ms([r['detecta_con_1pct_falsas'] for r in rs])} | {ms([r['detecta_limite_por_servicio'] for r in rs])} |")
+        celdas = [ms([x[c] for x in rs]) for c in ("detecta_general", "falsas_general", "detecta_servicio", "falsas_servicio")]
+        filas.append(f"| {n} | {len(rs)} | {rs[0]['parametros']:,} | {rs[0]['kb']:,.0f} | "
+                     f"{ms([x['auc'] for x in rs], False)} | " + " | ".join(celdas) + " |")
     ataques = sorted({t for r in resultados for t in r["por_ataque"]})
     filas2 = ["| Ataque | Ventanas | " + " | ".join(nombres) + " |", "|---|---|" + "---|" * len(nombres)]
     for t in ataques:
@@ -279,14 +354,15 @@ def main():
         celdas = []
         for n in nombres:
             rs = [r["por_ataque"][t] for r in de[n] if t in r["por_ataque"]]
-            celdas.append(f"{ms([x['detecta_limite_por_servicio'] for x in rs])} (AUC {ms([x['auc'] for x in rs], False)})"
+            celdas.append(f"{ms([x['detecta_servicio'] for x in rs])} (AUC {ms([x['auc'] for x in rs], False)})"
                           if rs else "-")
         filas2.append(f"| {t} | {n_v:,} | " + " | ".join(celdas) + " |")
     md = (f"Ventanas de hasta {args.ventana} paquetes seguidos entre el mismo cliente y servicio. "
           "Aprende solo con tráfico normal. Las IP no se le muestran al modelo. "
           f"Puerto del servicio visible para el modelo: {'no' if args.sin_puerto else 'sí'}. "
-          "Con varias corridas: promedio ± desvío.\n\n" + "\n".join(filas)
-          + "\n\nPor tipo de ataque (detectado con límite por servicio, 1% de falsas alarmas):\n\n"
+          "Límites fijados en calibración para 1% de falsas; se informan las falsas reales en prueba. "
+          "Con varias corridas: promedio ± desvío muestral.\n\n" + "\n".join(filas)
+          + "\n\nPor tipo de ataque (detectado con límite por servicio):\n\n"
           + "\n".join(filas2) + "\n")
     with open(os.path.join(args.salida, "guardia_conexiones.md"), "w", encoding="utf-8") as fh:
         fh.write(md)
@@ -304,22 +380,6 @@ def tamano_kb(modelo):
                 bits += x.numel() * (2 if nombre == "weight" or x.dim() == 2 else 16)
     bits += sum(x.numel() * 16 for x in modelo.parameters() if id(x) not in vistos)
     return bits / 8 / 1024
-
-
-def detecta_por_servicio(s_n, pu_n, s_a, pu_a, falsas=0.01, minimo=200):
-    """Un límite de alarma para cada servicio (puerto), puesto para que dé ~1% de falsas alarmas en su
-    tráfico normal. Servicios con poco tráfico normal usan el límite general.
-    Devuelve (fracción de ataques detectados, falsas alarmas reales, alarma por ventana de ataque)."""
-    general = np.quantile(s_n, 1 - falsas)
-    limite = {}
-    for pu in np.unique(pu_n):
-        m = pu_n == pu
-        if m.sum() >= minimo:
-            limite[int(pu)] = np.quantile(s_n[m], 1 - falsas)
-    lim_n = np.array([limite.get(int(x), general) for x in pu_n])
-    lim_a = np.array([limite.get(int(x), general) for x in pu_a])
-    alarma_a = s_a > lim_a
-    return float(alarma_a.mean()), float((s_n > lim_n).mean()), alarma_a
 
 
 if __name__ == "__main__":
